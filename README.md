@@ -64,10 +64,10 @@ never mixes with real firms, and every run re-proves tenant isolation.
 
 | Service | URL |
 |---|---|
-| Grafana | `:3000` (anonymous viewer; admin login for editing) |
-| Prometheus | `:9090` (targets, alerts, rules) |
+| Grafana | `:3300` (anonymous viewer; admin login for editing) |
+| Prometheus | `:9190` (targets, alerts, rules) |
 | Synthetic metrics | `:9101/metrics` |
-| Ledger API | `:8000/docs` |
+| Ledger API | `:8100/docs` |
 
 ## Notes
 

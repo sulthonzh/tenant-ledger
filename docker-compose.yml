@@ -16,7 +16,7 @@ services:
     volumes:
       - ledger-data:/data
     ports:
-      - "8000:8000"
+      - "8100:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -71,7 +71,7 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
     ports:
-      - "9090:9090"
+      - "9190:9090"
     depends_on:
       - synthetic
       - blackbox
@@ -106,7 +106,7 @@ services:
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports:
-      - "3000:3000"
+      - "3300:3000"
     depends_on:
       - prometheus
       - loki
