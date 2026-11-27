@@ -45,6 +45,7 @@ def get_client_endpoint(ref: str,
 
 @router.get("/clients/{ref}/balance", response_model=BalanceResponse)
 def get_balance_endpoint(ref: str, as_of: dt.date | None = None,
+                         include_pending: bool = False,
                          tenant: TenantContext = Depends(get_tenant),
                          db: Session = Depends(get_db)) -> BalanceResponse:
     account = get_client_account(db, tenant.firm_id, ref)
@@ -53,7 +54,8 @@ def get_balance_endpoint(ref: str, as_of: dt.date | None = None,
     as_of = as_of or dt.date.today()
     return BalanceResponse(
         client_ref=ref, as_of=as_of.isoformat(),
-        balances=client_view(db, tenant.firm_id, ref, as_of.isoformat()))
+        balances=client_view(db, tenant.firm_id, ref, as_of.isoformat(),
+                             include_pending))
 
 
 @router.get("/clients/{ref}/summary", response_model=SummaryResponse)

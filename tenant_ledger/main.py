@@ -5,8 +5,9 @@ from fastapi import FastAPI
 
 from . import config, errors
 from .db import init_db, make_engine, make_sessionmaker
-from .routers import (accounts, audit, clients, fx, holds, imports,
-                      journals, transfers, verification)
+from .routers import (accounts, audit, client_statements, clients, fx,
+                      holds, imports, journals, reconciliation,
+                      transfers, verification)
 
 
 def create_app(db_url: str | None = None) -> FastAPI:
@@ -38,7 +39,9 @@ def create_app(db_url: str | None = None) -> FastAPI:
 
     for router in (imports.router, clients.router, journals.router,
                    transfers.router, fx.router, holds.router,
-                   accounts.router, verification.router, audit.router):
+                   accounts.router, verification.router,
+                   reconciliation.router, client_statements.router,
+                   audit.router):
         app.include_router(router)
     errors.install_error_handlers(app)
 

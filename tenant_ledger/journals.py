@@ -134,7 +134,8 @@ def create_journal(db: Session, *, firm_id: str, actor: str, jtype: str,
                    reversal_of: int | None = None,
                    hold_id: int | None = None,
                    fx_pair: str | None = None,
-                   fx_rate: str | None = None) -> models.Journal | None:
+                   fx_rate: str | None = None,
+                   status: str = "posted") -> models.Journal | None:
     """Insert a sealed, balanced journal. Returns None when a journal with
     the same identity (dedupe hash) already exists — the UNIQUE constraint
     is the arbiter."""
@@ -148,7 +149,8 @@ def create_journal(db: Session, *, firm_id: str, actor: str, jtype: str,
         firm_id=firm_id, type=jtype, client_ref=client_ref,
         currency=currency, occurred_on=occurred_on, memo=memo,
         external_id=external_id, idempotency_key=idempotency_key,
-        source=source, dedupe_hash=dedupe_hash, expected_legs=len(legs),
+        source=source, status=status, dedupe_hash=dedupe_hash,
+        expected_legs=len(legs),
         prev_hash=prev, entry_hash=_entry_hash(prev, canonical),
         reversal_of=reversal_of, hold_id=hold_id, fx_pair=fx_pair,
         fx_rate=fx_rate, created_by=actor)
@@ -212,7 +214,9 @@ def verify_chain(db: Session, firm_id: str) -> dict:
     head = GENESIS
     count = 0
     journals = db.execute(
-        select(models.Journal).where(models.Journal.firm_id == firm_id)
+        select(models.Journal).where(
+            models.Journal.firm_id == firm_id,
+            models.Journal.status.in_(("posted", "pending")))
         .order_by(models.Journal.id)).scalars().all()
     for journal in journals:
         count += 1
@@ -251,9 +255,13 @@ def verify_chain(db: Session, firm_id: str) -> dict:
                func.sum(case((models.Posting.direction == "debit",
                               models.Posting.amount),
                              else_=-models.Posting.amount)))
+        .select_from(models.Posting)
         .join(models.Account,
               models.Posting.account_id == models.Account.id)
-        .where(models.Account.firm_id == firm_id)
+        .join(models.Journal,
+              models.Posting.journal_id == models.Journal.id)
+        .where(models.Account.firm_id == firm_id,
+               models.Journal.status == "posted")
         .group_by(models.Account.currency)).all()
     trial_balances = {currency: int(total or 0) for currency, total
                       in trial_rows}

@@ -51,10 +51,14 @@ def provision_firm(session_factory, name: str, with_support: bool = False) -> di
 def create_movement(db: Session, firm_id: str, actor: str,
                     raw: dict) -> dict:
     """One validated movement row -> a sealed journal. 400 on bad rows,
-    409 when the identity already exists."""
+    409 when the identity already exists. The row may carry status=pending
+    to create a pending journal (no effect on posted balance)."""
     row, reasons, _flags = validate_row(firm_id, raw)
     if row is None:
         raise bad_request("row is invalid", reasons=reasons)
+    status = raw.get("status", "posted")
+    if status not in ("pending", "posted"):
+        raise bad_request("status must be 'pending' or 'posted'")
     legs = create_movement_legs(db, firm_id, row.type, row.client_ref,
                                 row.currency, row.amount)
     journal = create_journal(
@@ -62,7 +66,8 @@ def create_movement(db: Session, firm_id: str, actor: str,
         client_ref=row.client_ref, currency=row.currency,
         occurred_on=row.occurred_on, source="api", legs=legs,
         dedupe_hash=row.dedupe_hash, memo=row.memo,
-        external_id=row.external_id, idempotency_key=row.idempotency_key)
+        external_id=row.external_id, idempotency_key=row.idempotency_key,
+        status=status)
     if journal is None:
         existing = db.execute(
             select(models.Journal.id).where(

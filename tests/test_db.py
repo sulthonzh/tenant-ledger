@@ -116,7 +116,7 @@ def test_duplicate_account_leg_within_a_journal_is_rejected(factory, accounts):
             db.commit()
 
 
-def test_append_only_triggers_block_updates_and_deletes(factory, accounts):
+def test_append_only_triggers_block_content_changes_and_deletes(factory, accounts):
     with factory() as db:
         journal = _journal(db)
         _posting(db, journal.id, accounts["custody:default"], "debit", 100)
@@ -126,14 +126,22 @@ def test_append_only_triggers_block_updates_and_deletes(factory, accounts):
             action="journal.create", entity_type="journal",
             entity_id="1", detail="{}"))
         db.commit()
+    # content changes are blocked (hash, type, amount fields)
     with pytest.raises(IntegrityError, match="append-only"):
         with factory() as db:
-            db.execute(update(models.Journal).values(memo="tampered"))
+            db.execute(update(models.Journal).values(memo="tampered",
+                                                     entry_hash="tampered"))
             db.commit()
+    # status changes ARE allowed (lifecycle transitions)
+    with factory() as db:
+        db.execute(update(models.Journal).values(status="cancelled"))
+        db.commit()
+    # posting deletes are blocked
     with pytest.raises(IntegrityError, match="append-only"):
         with factory() as db:
             db.execute(delete(models.Posting))
             db.commit()
+    # audit log updates are blocked
     with pytest.raises(IntegrityError, match="append-only"):
         with factory() as db:
             db.execute(update(models.AuditEvent).values(actor="tampered"))

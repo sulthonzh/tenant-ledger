@@ -24,6 +24,7 @@ class JournalOut(BaseModel):
     external_id: str | None = None
     idempotency_key: str | None = None
     source: str
+    status: str = "posted"
     expected_legs: int
     entry_hash: str
     prev_hash: str
@@ -31,6 +32,7 @@ class JournalOut(BaseModel):
     hold_id: int | None = None
     fx_pair: str | None = None
     fx_rate: str | None = None
+    posted_at: str | None = None
     created_at: str
     created_by: str
     legs: list[LegOut]
@@ -214,3 +216,91 @@ class AuditOut(BaseModel):
 class AuditPage(BaseModel):
     events: list[AuditOut]
     next_before_id: int | None = None
+
+
+# --- reconciliation ---
+
+class StatementLineIn(BaseModel):
+    client_ref: str
+    type: str
+    amount: Any
+    currency: str
+    occurred_on: str
+    external_id: str | None = None
+
+
+class StatementImportRequest(BaseModel):
+    source_label: str
+    lines: list[StatementLineIn]
+
+
+class StatementOut(BaseModel):
+    id: int
+    source_label: str
+    imported_at: str
+    imported_by: str
+    line_count: int
+
+
+class ReconciliationRunOut(BaseModel):
+    id: int
+    statement_id: int
+    ran_at: str
+    ran_by: str
+    matched_count: int
+    unmatched_internal_count: int
+    unmatched_external_count: int
+    variance_minor: int
+    results: dict
+
+
+# --- client statements ---
+
+class StatementGenerateRequest(BaseModel):
+    from_date: str
+    to_date: str
+
+
+class JournalEntryOut(BaseModel):
+    journal_id: int
+    type: str
+    source: str
+    currency: str
+    occurred_on: str
+    memo: str | None = None
+    external_id: str | None = None
+    amount_minor: int
+    direction: str
+    signed_amount: int
+    running_balance: int
+    entry_hash: str
+
+
+class ClientStatementOut(BaseModel):
+    id: int
+    client_ref: str
+    from_date: str
+    to_date: str
+    opening_balance: list[dict]
+    closing_balance: list[dict]
+    journals: list[JournalEntryOut]
+    chain_head_at_generation: str
+    statement_hash: str
+    generated_at: str
+    generated_by: str
+
+
+class ClientStatementSummary(BaseModel):
+    id: int
+    from_date: str
+    to_date: str
+    statement_hash: str
+    generated_at: str
+    generated_by: str
+    journal_count: int
+
+
+# --- pending/posted lifecycle ---
+
+class JournalPostRequest(BaseModel):
+    status: str | None = None

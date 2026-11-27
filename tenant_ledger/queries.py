@@ -20,16 +20,21 @@ def _balance_expr():
 
 
 def client_balance(db: Session, firm_id: str, ref: str,
-                   as_of: str | None = None) -> list[dict]:
-    """Credit balance (what the firm owes the client) per currency."""
+                   as_of: str | None = None,
+                   include_pending: bool = False) -> list[dict]:
+    """Balance per currency. Posted balance by default (only posted
+    journals); pending balance includes pending journals too."""
     query = (
         select(models.Account.currency, func.sum(_balance_expr()))
+        .select_from(models.Account)
         .join(models.Posting,
               models.Posting.account_id == models.Account.id)
         .join(models.Journal, models.Posting.journal_id == models.Journal.id)
         .where(models.Account.firm_id == firm_id,
                models.Account.kind == "client",
-               models.Account.ref == ref))
+               models.Account.ref == ref,
+               models.Journal.status.in_(("posted", "pending")
+                                          if include_pending else ("posted",))))
     if as_of is not None:
         query = query.where(models.Journal.occurred_on <= as_of)
     rows = db.execute(query.group_by(models.Account.currency)).all()
@@ -95,9 +100,10 @@ def held_cents(db: Session, firm_id: str, ref: str, currency: str) -> int:
 
 
 def client_view(db: Session, firm_id: str, ref: str,
-                as_of: str | None = None) -> list[dict]:
+                as_of: str | None = None,
+                include_pending: bool = False) -> list[dict]:
     """Balances with held and available amounts per currency."""
-    balances = client_balance(db, firm_id, ref, as_of)
+    balances = client_balance(db, firm_id, ref, as_of, include_pending)
     held = {row["currency"]: held_cents(db, firm_id, ref, row["currency"])
             for row in balances}
     return [{"currency": row["currency"],
@@ -245,9 +251,11 @@ def _journal_dict(journal: models.Journal, legs: list[dict]) -> dict:
             "occurred_on": journal.occurred_on, "memo": journal.memo,
             "external_id": journal.external_id,
             "idempotency_key": journal.idempotency_key,
-            "source": journal.source, "expected_legs": journal.expected_legs,
+            "source": journal.source, "status": journal.status,
+            "expected_legs": journal.expected_legs,
             "entry_hash": journal.entry_hash, "prev_hash": journal.prev_hash,
             "reversal_of": journal.reversal_of, "hold_id": journal.hold_id,
             "fx_pair": journal.fx_pair, "fx_rate": journal.fx_rate,
+            "posted_at": journal.posted_at,
             "created_at": journal.created_at, "created_by": journal.created_by,
             "legs": legs}

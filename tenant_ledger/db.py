@@ -69,10 +69,38 @@ def _create_triggers(engine) -> None:
             "    THEN RAISE(ABORT, 'journal legs must balance to zero') "
             "  END; "
             "END")
+        # Journal content is append-only: the sealed fields (hash, legs,
+        # amounts, references) can never change. Status and posted_at are
+        # lifecycle fields that transition pending → posted/cancelled.
+        conn.exec_driver_sql(
+            "CREATE TRIGGER IF NOT EXISTS journal_content_immutable "
+            "BEFORE UPDATE ON journal "
+            "WHEN NEW.entry_hash != OLD.entry_hash "
+            "  OR NEW.prev_hash != OLD.prev_hash "
+            "  OR NEW.expected_legs != OLD.expected_legs "
+            "  OR NEW.dedupe_hash != OLD.dedupe_hash "
+            "  OR NEW.type != OLD.type "
+            "  OR NEW.currency != OLD.currency "
+            "  OR NEW.occurred_on != OLD.occurred_on "
+            "  OR NEW.client_ref != OLD.client_ref "
+            "  OR NEW.reversal_of IS NOT OLD.reversal_of "
+            "  OR NEW.hold_id IS NOT OLD.hold_id "
+            "  OR NEW.fx_pair IS NOT OLD.fx_pair "
+            "  OR NEW.fx_rate IS NOT OLD.fx_rate "
+            "BEGIN SELECT RAISE(ABORT, 'journal content is append-only'); "
+            "END")
         for table in ("journal", "posting", "audit_log"):
-            for op in ("UPDATE", "DELETE"):
+            for op in ("DELETE",):
                 conn.exec_driver_sql(
                     f"CREATE TRIGGER IF NOT EXISTS {table}_no_{op.lower()} "
                     f"BEFORE {op} ON {table} "
                     f"BEGIN SELECT RAISE(ABORT, '{table} is append-only'); "
                     f"END")
+        conn.exec_driver_sql(
+            "CREATE TRIGGER IF NOT EXISTS posting_no_update "
+            "BEFORE UPDATE ON posting "
+            "BEGIN SELECT RAISE(ABORT, 'posting is append-only'); END")
+        conn.exec_driver_sql(
+            "CREATE TRIGGER IF NOT EXISTS audit_log_no_update "
+            "BEFORE UPDATE ON audit_log "
+            "BEGIN SELECT RAISE(ABORT, 'audit_log is append-only'); END")
