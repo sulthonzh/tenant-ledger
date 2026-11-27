@@ -1,0 +1,37 @@
+- generic [ref=e2]:
+  - banner [ref=e3]:
+    - generic [ref=e4]:
+      - heading "Tenant Ledger — E2E Flow Simulator" [level=1] [ref=e5]
+      - paragraph [ref=e6]: One button runs the full 11-step money-movement flow against the live ledger — every request and response below is real. API keys stay server-side; only step traces reach this page.
+    - button "Running…" [disabled] [ref=e10]
+  - list [ref=e8]:
+    - listitem [ref=e11]:
+      - generic [ref=e12]:
+        - generic [ref=e14]: health
+        - generic [ref=e15]: GET /health
+        - generic [ref=e16]: HTTP 200
+        - generic [ref=e17]: 4.1 ms
+      - group [ref=e18]:
+        - generic "▸request" [ref=e19] [cursor=pointer]
+      - group [ref=e20]:
+        - generic "▸response" [ref=e21] [cursor=pointer]
+    - listitem [ref=e22]:
+      - generic [ref=e23]:
+        - generic [ref=e25]: import — 2 good rows, 1 bad row
+        - generic [ref=e26]: POST /v1/imports
+        - generic [ref=e27]: HTTP 200
+        - generic [ref=e28]: 20.3 ms
+      - group [ref=e29]:
+        - generic "▸request" [ref=e30] [cursor=pointer]
+      - group [ref=e31]:
+        - generic "▸response" [ref=e32] [cursor=pointer]
+    - listitem [ref=e33]:
+      - generic [ref=e34]:
+        - generic [ref=e36]: resend — idempotent duplicate
+        - generic [ref=e37]: POST /v1/imports
+        - generic [ref=e38]: HTTP 200
+        - generic [ref=e39]: 12.6 ms
+      - group [ref=e40]:
+        - generic "▸request" [ref=e41] [cursor=pointer]
+      - group [ref=e42]:
+        - generic "▸response" [ref=e43] [cursor=pointer]

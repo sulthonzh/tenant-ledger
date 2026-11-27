@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%234ea1ff'/%3E%3C/svg%3E">
+<title>Tenant Ledger — E2E Flow Simulator</title>
+<style>
+  :root {
+    --bg: #0b0f14; --panel: #121822; --panel-2: #161e2a;
+    --ink: #e6edf3; --muted: #9aa7b4; --line: #233040;
+    --accent: #4ea1ff; --ok: #7ee787; --warn: #f0b848; --bad: #ff7b72;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 1.35rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h1 span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 0.86rem; margin: 0 0 18px; }
+  header { display: flex; flex-wrap: wrap; align-items: center;
+           justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+  #run { font: 600 0.95rem var(--mono); color: var(--bg);
+         background: var(--accent); border: none; border-radius: 8px;
+         padding: 10px 22px; cursor: pointer; }
+  #run:disabled { background: var(--line); color: var(--muted); cursor: wait; }
+  #verdict { border: 1px solid var(--line); border-radius: 10px;
+             padding: 14px 18px; margin-bottom: 18px; display: none;
+             font-family: var(--mono); font-size: 0.92rem; }
+  #verdict.show { display: block; }
+  #verdict.ok { border-color: rgba(126,231,135,.4); background: rgba(126,231,135,.07); color: var(--ok); }
+  #verdict.fail { border-color: rgba(255,123,114,.4); background: rgba(255,123,114,.07); color: var(--bad); }
+  #verdict small { color: var(--muted); display: block; margin-top: 4px;
+                   font-family: inherit; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .step { border: 1px solid var(--line); border-radius: 10px;
+          background: var(--panel); overflow: hidden; }
+  .step-head { display: flex; align-items: center; gap: 10px;
+               padding: 11px 14px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%;
+         background: var(--line); flex: none; }
+  .step.running .dot { background: var(--warn);
+                       animation: pulse 0.9s infinite; }
+  .step.ok .dot { background: var(--ok); }
+  .step.fail .dot { background: var(--bad); }
+  @keyframes pulse { 50% { opacity: 0.25; } }
+  .name { font-family: var(--mono); font-size: 0.9rem; }
+  .req { color: var(--accent); font-family: var(--mono); font-size: 0.78rem; }
+  .dur { margin-left: auto; color: var(--muted); font-family: var(--mono);
+         font-size: 0.78rem; }
+  .status { font-family: var(--mono); font-size: 0.78rem; padding: 2px 7px;
+            border-radius: 6px; border: 1px solid var(--line); }
+  .status.ok { color: var(--ok); border-color: rgba(126,231,135,.4); }
+  .status.fail { color: var(--bad); border-color: rgba(255,123,114,.4); }
+  details { border-top: 1px solid var(--line); padding: 0; }
+  details summary { cursor: pointer; padding: 8px 14px; color: var(--muted);
+                    font-size: 0.8rem; font-family: var(--mono);
+                    list-style: none; }
+  details summary::before { content: "\25B8 "; }
+  details[open] summary::before { content: "\25BE "; }
+  pre { margin: 0; padding: 4px 14px 12px; overflow-x: auto;
+        font: 0.78rem/1.5 var(--mono); color: var(--ink); }
+  .kv { color: var(--warn); }
+  .empty { color: var(--muted); font-family: var(--mono); font-size: 0.85rem;
+           border: 1px dashed var(--line); border-radius: 10px;
+           padding: 26px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Tenant Ledger — <span>E2E Flow Simulator</span></h1>
+      <p class="sub">One button runs the full 11-step money-movement flow against the live
+      ledger — every request and response below is real. API keys stay
+      server-side; only step traces reach this page.</p>
+    </div>
+    <button id="run">Run the flow</button>
+  </header>
+
+  <div id="verdict"></div>
+  <ol id="steps">
+    <li class="empty" id="placeholder">press “Run the flow” to execute the live E2E trace</li>
+  </ol>
+</div>
+
+<script>
+const stepsEl = document.getElementById("steps");
+const verdictEl = document.getElementById("verdict");
+const runBtn = document.getElementById("run");
+const rows = new Map();
+
+function pretty(value) {
+  return JSON.stringify(value, null, 2)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;");
+}
+
+function addStep(event) {
+  if (document.getElementById("placeholder")) stepsEl.innerHTML = "";
+  const li = document.createElement("li");
+  li.className = "step running";
+  li.innerHTML =
+    '<div class="step-head"><span class="dot"></span>' +
+    '<span class="name">' + event.name + "</span>" +
+    '<span class="req">' + event.request.method + " " + event.request.path +
+    "</span>" +
+    '<span class="dur">running…</span></div>' +
+    '<details><summary>request</summary><pre>' + pretty(event.request) +
+    "</pre></details>";
+  stepsEl.appendChild(li);
+  rows.set(event.name, li);
+  li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function finishStep(event) {
+  const li = rows.get(event.name);
+  if (!li) return;
+  li.className = "step " + (event.ok ? "ok" : "fail");
+  li.querySelector(".dur").textContent = event.duration_ms + " ms";
+  const head = li.querySelector(".step-head");
+  const status = document.createElement("span");
+  status.className = "status " + (event.ok ? "ok" : "fail");
+  status.textContent = "HTTP " + event.status;
+  head.insertBefore(status, head.lastElementChild);
+  const response = document.createElement("details");
+  response.innerHTML =
+    '<summary>response</summary><pre class="resp">' + pretty(event.response) +
+    "</pre>";
+  li.appendChild(response);
+  if (!event.ok) response.open = true;
+}
+
+function finish(event) {
+  verdictEl.className = "show " + (event.ok ? "ok" : "fail");
+  verdictEl.innerHTML =
+    (event.ok ? "ALL GREEN — " + event.total + "/" + event.total +
+     " steps passed in " + event.total_ms + " ms"
+     : "FAILED at step “" + event.failed_at + "” — " + event.ok_count + "/" +
+     event.total + " passed") +
+    "<small>tenant-isolated client: " + event.client_ref +
+    " · run again any time — every run uses fresh client references</small>";
+  runBtn.disabled = false;
+  runBtn.textContent = "Run again";
+}
+
+runBtn.addEventListener("click", () => {
+  runBtn.disabled = true;
+  runBtn.textContent = "Running…";
+  stepsEl.innerHTML = "";
+  verdictEl.className = "";
+  rows.clear();
+  const source = new EventSource("/api/run");
+  source.onmessage = (message) => {
+    const event = JSON.parse(message.data);
+    if (event.type === "step-start") addStep(event);
+    if (event.type === "step-done") finishStep(event);
+    if (event.type === "done") { finish(event); source.close(); }
+  };
+  source.onerror = () => {
+    source.close();
+    runBtn.disabled = false;
+    runBtn.textContent = "Run the flow";
+  };
+});
+</script>
+</body>
+</html>

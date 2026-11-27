@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: tenant-ledger
+    folder: Tenant Ledger
+    type: file
+    options:
+      path: /var/lib/grafana/dashboards
