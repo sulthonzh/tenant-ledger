@@ -85,6 +85,13 @@
   .colhead { font: 0.7rem var(--mono); color: var(--muted);
              letter-spacing: 0.1em; text-transform: uppercase;
              margin: 2px 0 8px 6px; }
+  /* steady view: the panel scrolls internally, the page never moves */
+  .stepscol { max-height: calc(100vh - 110px); overflow-y: auto;
+              padding-right: 6px; }
+  .stepscol::-webkit-scrollbar { width: 8px; }
+  .stepscol::-webkit-scrollbar-thumb { background: var(--line);
+    border-radius: 4px; }
+  .stepscol::-webkit-scrollbar-track { background: transparent; }
   ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .step { border: 1px solid var(--line); border-radius: 9px;
           background: var(--panel); overflow: hidden; position: relative; }
@@ -163,12 +170,14 @@
       </div>
     </div>
 
-    <div class="colhead">request history · newest first ↓</div>
-    <ol id="steps">
-      <li class="empty" id="placeholder">press “Run the flow” — the newest
-      request appears on top; the history descends below it while the
-      diagram floats alongside</li>
-    </ol>
+    <div class="stepscol">
+      <div class="colhead">request history · newest first ↓</div>
+      <ol id="steps">
+        <li class="empty" id="placeholder">press “Run the flow” — the view
+        stays steady: the newest request appears on top, the history
+        descends inside this panel, the diagram floats alongside</li>
+      </ol>
+    </div>
   </div>
 </div>
 
@@ -546,7 +555,6 @@ function addStep(event) {
     "</pre></details>";
   stepsEl.prepend(li);
   rows.set(event.id, li);
-  li.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function finishStep(event) {
