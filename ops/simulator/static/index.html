@@ -4,88 +4,488 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%234ea1ff'/%3E%3C/svg%3E">
-<title>Tenant Ledger — E2E Flow Simulator</title>
+<title>Tenant Ledger v2 — E2E Flow Simulator</title>
 <style>
   :root {
     --bg: #0b0f14; --panel: #121822; --panel-2: #161e2a;
     --ink: #e6edf3; --muted: #9aa7b4; --line: #233040;
     --accent: #4ea1ff; --ok: #7ee787; --warn: #f0b848; --bad: #ff7b72;
+    --read: #9ecbff;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 20px 60px; }
-  h1 { font-size: 1.35rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .wrap { max-width: 1020px; margin: 0 auto; padding: 24px 18px 60px; }
+  h1 { font-size: 1.3rem; margin: 0 0 4px; letter-spacing: -0.01em; }
   h1 span { color: var(--accent); }
-  .sub { color: var(--muted); font-size: 0.86rem; margin: 0 0 18px; }
+  .sub { color: var(--muted); font-size: 0.85rem; margin: 0 0 14px;
+         max-width: 60ch; }
   header { display: flex; flex-wrap: wrap; align-items: center;
-           justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+           justify-content: space-between; gap: 12px; margin-bottom: 16px; }
   #run { font: 600 0.95rem var(--mono); color: var(--bg);
          background: var(--accent); border: none; border-radius: 8px;
          padding: 10px 22px; cursor: pointer; }
   #run:disabled { background: var(--line); color: var(--muted); cursor: wait; }
   #verdict { border: 1px solid var(--line); border-radius: 10px;
-             padding: 14px 18px; margin-bottom: 18px; display: none;
+             padding: 12px 16px; margin-bottom: 14px; display: none;
              font-family: var(--mono); font-size: 0.92rem; }
   #verdict.show { display: block; }
-  #verdict.ok { border-color: rgba(126,231,135,.4); background: rgba(126,231,135,.07); color: var(--ok); }
-  #verdict.fail { border-color: rgba(255,123,114,.4); background: rgba(255,123,114,.07); color: var(--bad); }
-  #verdict small { color: var(--muted); display: block; margin-top: 4px;
-                   font-family: inherit; }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-  .step { border: 1px solid var(--line); border-radius: 10px;
+  #verdict.ok { border-color: rgba(126,231,135,.4);
+                background: rgba(126,231,135,.07); color: var(--ok); }
+  #verdict.fail { border-color: rgba(255,123,114,.4);
+                  background: rgba(255,123,114,.07); color: var(--bad); }
+  #verdict small { color: var(--muted); display: block; margin-top: 4px; }
+  #diagram { border: 1px solid var(--line); border-radius: 12px;
+             background: var(--panel); padding: 8px; margin-bottom: 12px;
+             overflow-x: auto; }
+  #svg { display: block; min-width: 860px; width: 100%; height: auto; }
+  .nrect { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.2;
+           rx: 9; transition: stroke .25s, stroke-width .25s; }
+  g.node.pulse .nrect { stroke: var(--accent); stroke-width: 2.6; }
+  g.node.pulse-amber .nrect { stroke: var(--warn); stroke-width: 2.6; }
+  g.node.pulse-red .nrect { stroke: var(--bad); stroke-width: 2.6; }
+  g.node.pulse-green .nrect { stroke: var(--ok); stroke-width: 2.6; }
+  .nlabel { fill: var(--ink); font: 600 12px var(--mono); }
+  .nsub { fill: var(--muted); font: 10px var(--mono); }
+  .path { fill: none; stroke: #2c3d52; stroke-width: 1.6;
+          marker-end: url(#arrow); }
+  .path.lit { stroke: var(--accent); }
+  .path.lit-read { stroke: var(--read); }
+  .path.lit-warn { stroke: var(--warn); }
+  .cnt { fill: var(--accent); font: 700 11px var(--mono); }
+  .cnt.warn { fill: var(--warn); }
+  .chip { fill: #0e2a44; }
+  .chainbox { fill: none; stroke: #31465f; }
+  .square { fill: #1d3450; stroke: #33507a; }
+  .square.on { fill: var(--accent); stroke: var(--accent); }
+  .square.walk { fill: var(--ok); stroke: var(--ok); }
+  #state { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .schip { border: 1px solid var(--line); background: var(--panel-2);
+           border-radius: 999px; padding: 4px 12px; font: 0.78rem var(--mono);
+           color: var(--muted); }
+  .schip b { color: var(--ink); font-weight: 600; }
+  .schip.good b { color: var(--ok); }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .step { border: 1px solid var(--line); border-radius: 9px;
           background: var(--panel); overflow: hidden; }
-  .step-head { display: flex; align-items: center; gap: 10px;
-               padding: 11px 14px; }
-  .dot { width: 10px; height: 10px; border-radius: 50%;
+  .step-head { display: flex; align-items: center; gap: 9px;
+               padding: 8px 12px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%;
          background: var(--line); flex: none; }
   .step.running .dot { background: var(--warn);
-                       animation: pulse 0.9s infinite; }
+                        animation: pulse 0.9s infinite; }
   .step.ok .dot { background: var(--ok); }
   .step.fail .dot { background: var(--bad); }
   @keyframes pulse { 50% { opacity: 0.25; } }
-  .name { font-family: var(--mono); font-size: 0.9rem; }
-  .req { color: var(--accent); font-family: var(--mono); font-size: 0.78rem; }
-  .dur { margin-left: auto; color: var(--muted); font-family: var(--mono);
-         font-size: 0.78rem; }
-  .status { font-family: var(--mono); font-size: 0.78rem; padding: 2px 7px;
-            border-radius: 6px; border: 1px solid var(--line); }
+  .sid { font: 700 0.68rem var(--mono); color: var(--accent);
+         background: rgba(78,161,255,0.12); border: 1px solid rgba(78,161,255,0.3);
+         padding: 1px 7px; border-radius: 6px; }
+  .name { font-size: 0.88rem; }
+  .req { color: var(--muted); font: 0.72rem var(--mono); }
+  .dur { margin-left: auto; color: var(--muted); font: 0.72rem var(--mono); }
+  .status { font: 0.72rem var(--mono); padding: 1px 7px; border-radius: 6px;
+            border: 1px solid var(--line); }
   .status.ok { color: var(--ok); border-color: rgba(126,231,135,.4); }
   .status.fail { color: var(--bad); border-color: rgba(255,123,114,.4); }
-  details { border-top: 1px solid var(--line); padding: 0; }
-  details summary { cursor: pointer; padding: 8px 14px; color: var(--muted);
-                    font-size: 0.8rem; font-family: var(--mono);
+  details { border-top: 1px solid var(--line); }
+  details summary { cursor: pointer; padding: 6px 12px; color: var(--muted);
+                    font-size: 0.75rem; font-family: var(--mono);
                     list-style: none; }
   details summary::before { content: "\25B8 "; }
   details[open] summary::before { content: "\25BE "; }
-  pre { margin: 0; padding: 4px 14px 12px; overflow-x: auto;
-        font: 0.78rem/1.5 var(--mono); color: var(--ink); }
-  .kv { color: var(--warn); }
+  pre { margin: 0; padding: 2px 12px 10px; overflow-x: auto;
+        font: 0.74rem/1.5 var(--mono); }
   .empty { color: var(--muted); font-family: var(--mono); font-size: 0.85rem;
            border: 1px dashed var(--line); border-radius: 10px;
-           padding: 26px; text-align: center; }
+           padding: 20px; text-align: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 10px 4px;
+            font: 0.72rem var(--mono); color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px;
+              border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div>
-      <h1>Tenant Ledger — <span>E2E Flow Simulator</span></h1>
-      <p class="sub">One button runs the full 12-step money-movement flow against the live
-      ledger — every request and response below is real. API keys stay
-      server-side; only step traces reach this page.</p>
+      <h1>Tenant Ledger v2 — <span>E2E Flow Simulator</span></h1>
+      <p class="sub">One button runs the full 14-step money journey against the live
+      ledger. The diagram shows the real system — actors, API, core, database —
+      with data packets flowing along the actual paths as each step executes.
+      Keys stay server-side; only traces reach this page.</p>
     </div>
     <button id="run">Run the flow</button>
   </header>
 
   <div id="verdict"></div>
+
+  <div class="legend">
+    <span><i style="background:#4ea1ff"></i>request</span>
+    <span><i style="background:#7ee787"></i>response</span>
+    <span><i style="background:#9ecbff"></i>read</span>
+    <span><i style="background:#f0b848"></i>support / duplicate</span>
+    <span><i style="background:#ff7b72"></i>rejected</span>
+  </div>
+
+  <div id="diagram">
+    <svg id="svg" viewBox="0 0 980 470" aria-label="System flow diagram"></svg>
+  </div>
+
+  <div id="state">
+    <span class="schip">client <b id="st-client">—</b></span>
+    <span class="schip">USD <b id="st-usd">—</b></span>
+    <span class="schip">EUR <b id="st-eur">—</b></span>
+    <span class="schip">held <b id="st-held">0</b></span>
+    <span class="schip">journals <b id="st-journals">0</b></span>
+    <span class="schip">legs <b id="st-legs">0</b></span>
+    <span class="schip good">verification <b id="st-verify">—</b></span>
+  </div>
+
   <ol id="steps">
-    <li class="empty" id="placeholder">press “Run the flow” to execute the live E2E trace</li>
+    <li class="empty" id="placeholder">press “Run the flow” to watch the full journey</li>
   </ol>
 </div>
 
 <script>
+"use strict";
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("svg");
+
+function el(name, attrs, parent) {
+  const node = document.createElementNS(NS, name);
+  for (const key in attrs) node.setAttribute(key, attrs[key]);
+  (parent || svg).appendChild(node);
+  return node;
+}
+
+/* ---------- diagram: nodes, tables, paths ---------- */
+const NODES = {
+  support:   { x: 20,  y: 30,  w: 130, h: 50, label: "SUPPORT",  sub: "read-only key" },
+  advisor:   { x: 20,  y: 150, w: 130, h: 64, label: "ADVISOR",  sub: "X-API-Key" },
+  api:       { x: 240, y: 160, w: 150, h: 90, label: "LEDGER API", sub: "FastAPI · /v1" },
+  validation:{ x: 450, y: 90,  w: 150, h: 50, label: "validation", sub: "reason codes" },
+  journals:  { x: 450, y: 175, w: 150, h: 76, label: "journals",  sub: "legs · hash seal" },
+  holds:     { x: 450, y: 300, w: 150, h: 50, label: "holds",     sub: "reserve → capture" },
+};
+const TABLES = {
+  account: { x: 700, y: 40,  label: "account",  sub: "chart per currency" },
+  journal: { x: 700, y: 100, label: "journal",  sub: "sealed · chained" },
+  posting: { x: 700, y: 160, label: "posting",  sub: "debit / credit legs" },
+  hold:    { x: 700, y: 220, label: "hold",     sub: "active|captured" },
+  audit:   { x: 700, y: 280, label: "audit_log",sub: "append-only" },
+};
+const PATHS = {
+  adv_api:  "M150,182 C195,182 195,190 240,190",
+  sup_api:  "M150,55 C200,55 200,175 240,175",
+  api_val:  "M390,180 C425,180 425,115 450,115",
+  api_jrn:  "M390,205 C425,205 425,213 450,213",
+  api_hld:  "M390,230 C425,255 425,325 450,325",
+  jrn_acc:  "M600,190 C655,190 655,63 700,63",
+  jrn_jrn:  "M600,205 C655,205 655,123 700,123",
+  jrn_pst:  "M600,220 C655,220 655,183 700,183",
+  hld_tbl:  "M600,325 C655,325 655,243 700,243",
+  jrn_aud:  "M525,251 C525,360 655,360 700,303",
+  jrn_chain:"M575,251 C575,320 575,320 575,385",
+};
+
+el("defs", {});
+const marker = el("marker", { id: "arrow", viewBox: "0 0 10 10",
+  refX: 9, refY: 5, markerWidth: 7, markerHeight: 7,
+  orient: "auto-start-reverse" }, svg.querySelector("defs"));
+el("path", { d: "M0,0 L10,5 L0,10 z", fill: "#3d5573" }, marker);
+
+const pathEls = {};
+for (const id in PATHS)
+  pathEls[id] = el("path", { d: PATHS[id], class: "path", id: "p-" + id });
+
+const nodeEls = {};
+for (const id in NODES) {
+  const n = NODES[id];
+  const g = el("g", { class: "node", id: "n-" + id });
+  el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 9,
+               class: "nrect" }, g);
+  const label = el("text", { x: n.x + n.w / 2, y: n.y + 24,
+    "text-anchor": "middle", class: "nlabel" }, g);
+  label.textContent = n.label;
+  const sub = el("text", { x: n.x + n.w / 2, y: n.y + 40,
+    "text-anchor": "middle", class: "nsub" }, g);
+  sub.textContent = n.sub;
+  nodeEls[id] = g;
+}
+
+const tableEls = {}, tableCounts = {};
+for (const id in TABLES) {
+  const t = TABLES[id];
+  const g = el("g", { class: "node", id: "t-" + id });
+  el("rect", { x: t.x, y: t.y, width: 250, height: 46, rx: 8,
+               class: "nrect" }, g);
+  el("circle", { cx: t.x + 14, cy: t.y + 23, r: 5, fill: "#33507a" }, g);
+  const label = el("text", { x: t.x + 26, y: t.y + 20, class: "nlabel" }, g);
+  label.textContent = t.label;
+  const sub = el("text", { x: t.x + 26, y: t.y + 34, class: "nsub" }, g);
+  sub.textContent = t.sub;
+  tableCounts[id] = el("text", { x: t.x + 236, y: t.y + 28,
+    "text-anchor": "end", class: "cnt", id: "cnt-" + id }, g);
+  tableCounts[id].textContent = "0";
+  tableEls[id] = g;
+}
+el("rect", { x: 700, y: 336, width: 250, height: 26, rx: 6,
+  fill: "none", stroke: "#7a3b3b", "stroke-dasharray": "4 3" });
+const trig = el("text", { x: 825, y: 353, "text-anchor": "middle",
+  fill: "#ff9d97", style: "font:10px var(--mono)" });
+trig.textContent = "DB TRIGGERS · balance-to-zero · append-only";
+
+const chainG = el("g", { id: "chain" });
+el("rect", { x: 450, y: 385, width: 280, height: 60, rx: 9,
+  class: "chainbox" }, chainG);
+const chainLabel = el("text", { x: 462, y: 404, class: "nlabel",
+  fill: "#7ee787" }, chainG);
+chainLabel.textContent = "hash chain";
+const chainSub = el("text", { x: 462, y: 436, class: "nsub" }, chainG);
+chainSub.textContent = "entry_hash = sha256(prev | journal+legs)";
+const squaresG = el("g", {}, chainG);
+const chainMore = el("text", { x: 700, y: 428, class: "nsub",
+  "text-anchor": "end" }, chainG);
+
+/* ---------- state ---------- */
+const state = { journals: 0, legs: 0, chain: 0, squares: [] };
+
+function setChip(id, value) {
+  const chip = document.getElementById(id);
+  if (chip) chip.textContent = value;
+}
+function bumpTable(table, delta) {
+  const node = tableCounts[table];
+  node.textContent = String(Math.max(0,
+    parseInt(node.textContent || "0", 10) + delta));
+}
+function pulse(nodeId, mode, ms) {
+  const node = nodeEls[nodeId] || tableEls[nodeId];
+  if (!node) return;
+  const cls = "pulse" + (mode ? "-" + mode : "");
+  node.classList.add(cls);
+  setTimeout(() => node.classList.remove(cls), ms || 1100);
+}
+function lightPath(pathId, mode, ms) {
+  const path = pathEls[pathId];
+  if (!path) return;
+  path.classList.add("lit" + (mode ? "-" + mode : ""));
+  setTimeout(() => path.classList.remove("lit" + (mode ? "-" : "")), ms || 1100);
+}
+
+/* ---------- packets ---------- */
+const packetLayer = el("g", { id: "packets" });
+const COLORS = { req: "#4ea1ff", resp: "#7ee787", read: "#9ecbff",
+                 support: "#f0b848", error: "#ff7b72", warn: "#f0b848" };
+
+function movePacket(pathId, label, kind, reverse) {
+  return new Promise((resolve) => {
+    const path = pathEls[pathId];
+    if (!path) { resolve(); return; }
+    const total = path.getTotalLength();
+    const g = el("g", {}, packetLayer);
+    const width = Math.max(46, label.length * 7.2 + 14);
+    const rect = el("rect", { x: 0, y: -11, width: width, height: 21,
+      rx: 10, fill: "#0d1520", stroke: COLORS[kind] || COLORS.req,
+      "stroke-width": 1.4 }, g);
+    const text = el("text", { x: width / 2, y: 3, "text-anchor": "middle",
+      fill: COLORS[kind] || COLORS.req,
+      style: "font:600 10px var(--mono)" }, g);
+    text.textContent = label;
+    const start = performance.now();
+    const duration = 620;
+    function frame(now) {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      const at = (reverse ? 1 - eased : eased) * total;
+      const point = path.getPointAtLength(at);
+      g.setAttribute("transform",
+        "translate(" + point.x + "," + point.y + ")");
+      if (t < 1) requestAnimationFrame(frame);
+      else {
+        g.style.transition = "opacity .35s";
+        g.style.opacity = "0";
+        setTimeout(() => g.remove(), 400);
+        resolve();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+async function runHops(hops) {
+  for (const hop of hops) {
+    if (Array.isArray(hop)) {
+      const [pathId, label, kind, reverse] = hop;
+      lightPath(pathId, kind === "read" ? "read" : "");
+      movePacket(pathId, label, kind, reverse).catch(() => {});
+      await sleep(190);
+    }
+  }
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function addChainSquares(count) {
+  state.chain += count;
+  const shown = state.squares.length;
+  for (let i = 0; i < count && shown + i < 13; i++) {
+    const square = el("rect", { x: 548 + (shown + i) * 18, y: 402,
+      width: 13, height: 13, rx: 3, class: "square" }, squaresG);
+    state.squares.push(square);
+    setTimeout(() => square.classList.add("on"), i * 160);
+  }
+  chainMore.textContent = state.chain > 13 ? "+" + (state.chain - 13) : "";
+}
+
+async function walkChain() {
+  for (const square of state.squares) {
+    square.classList.add("walk");
+    await sleep(130);
+  }
+}
+
+/* ---------- choreography ---------- */
+const CHOREO = {
+  health: { hops: [["adv_api", "GET /health", "req"]],
+            back: [["adv_api", "200 ok", "resp", true]],
+            pulse: ["api"] },
+  import: { hops: [["adv_api", "POST rows×3", "req"],
+                   ["api_val", "validate", "req"],
+                   ["api_jrn", "2 sealed", "req"],
+                   ["jrn_jrn", "+2 journal", "req"],
+                   ["jrn_pst", "legs ×4", "req"],
+                   ["jrn_acc", "+3 account", "req"],
+                   ["jrn_aud", "audit", "req"]],
+            back: [["adv_api", "2✓ 1✗", "resp", true]],
+            pulse: ["validation", "journals"], amber: ["validation"],
+            counters: { journal: 2, posting: 4, account: 3 }, chain: 2 },
+  resend: { hops: [["adv_api", "POST same row", "req"],
+                   ["api_jrn", "dedupe", "req"],
+                   ["jrn_jrn", "UNIQUE hit", "warn"]],
+            back: [["adv_api", "duplicate", "warn", true]],
+            pulse: ["journals"], amber: ["journal"],
+            counters: {} },
+  transfer: { hops: [["adv_api", "POST transfer", "req"],
+                     ["api_jrn", "A → B", "req"],
+                     ["jrn_pst", "DR B · CR A", "req"],
+                     ["jrn_acc", "A · B", "req"],
+                     ["jrn_aud", "audit", "req"]],
+              back: [["adv_api", "journal sealed", "resp", true]],
+              pulse: ["journals", "account"],
+              counters: { journal: 1, posting: 2 }, chain: 1 },
+  hold: { hops: [["adv_api", "POST hold", "req"],
+                 ["api_hld", "reserve 5.00", "req"],
+                 ["hld_tbl", "+hold", "req"]],
+          back: [["adv_api", "held 500", "resp", true]],
+          pulse: ["holds", "hold"], counters: { hold: 1 } },
+  capture: { hops: [["adv_api", "POST capture", "req"],
+                    ["api_hld", "withdrawal", "req"],
+                    ["jrn_jrn", "+journal", "req"],
+                    ["jrn_pst", "DR client · CR custody", "req"],
+                    ["hld_tbl", "captured", "req"],
+                    ["jrn_aud", "audit", "req"]],
+             back: [["adv_api", "captured", "resp", true]],
+             pulse: ["holds", "journal"],
+             counters: { journal: 1, posting: 2 }, chain: 1 },
+  balance: { hops: [["adv_api", "GET balance", "read"],
+                    ["api_jrn", "query", "read"],
+                    ["jrn_pst", "Σ legs", "read"],
+                    ["jrn_acc", "client book", "read"]],
+             back: [["adv_api", "USD 7025", "resp", true]],
+             pulse: ["journals"] },
+  summary: { hops: [["adv_api", "GET summary", "read"],
+                    ["api_jrn", "group by month", "read"],
+                    ["jrn_pst", "Σ buckets", "read"]],
+             back: [["adv_api", "buckets", "resp", true]],
+             pulse: ["journals"] },
+  fx: { hops: [["adv_api", "POST fx", "req"],
+               ["api_jrn", "2 journals", "req"],
+               ["jrn_jrn", "fx_sell · fx_buy", "req"],
+               ["jrn_pst", "legs ×4", "req"],
+               ["jrn_acc", "+EUR books", "req"],
+               ["jrn_aud", "audit", "req"]],
+        back: [["adv_api", "pair @ 0.9", "resp", true]],
+        pulse: ["journals", "account", "journal"],
+        counters: { journal: 2, posting: 4, account: 3 }, chain: 2 },
+  support_view: { hops: [["sup_api", "GET client", "support"],
+                         ["api_jrn", "minimal view", "read"],
+                         ["jrn_acc", "read", "read"]],
+                  back: [["sup_api", "3 fields", "support", true]],
+                  pulse: ["api"] },
+  support_forbidden: { hops: [["sup_api", "POST write", "support"]],
+                       back: [["sup_api", "403", "error", true]],
+                       pulse: [], red: ["api"] },
+  reverse: { hops: [["adv_api", "POST reverse", "req"],
+                    ["api_jrn", "swap legs", "req"],
+                    ["jrn_pst", "negated", "req"],
+                    ["jrn_jrn", "+reversal", "req"],
+                    ["jrn_aud", "audit", "req"]],
+             back: [["adv_api", "sealed", "resp", true]],
+             pulse: ["journals", "posting"],
+             counters: { journal: 1, posting: 2 }, chain: 1 },
+  audit: { hops: [["adv_api", "GET audit", "read"],
+                  ["jrn_aud", "events", "read"]],
+           back: [["adv_api", "latest 3", "resp", true]],
+           pulse: ["audit"] },
+  verification: { hops: [["adv_api", "GET verification", "read"],
+                         ["api_jrn", "walk chain", "read"],
+                         ["jrn_jrn", "recompute", "read"],
+                         ["jrn_pst", "Σ per currency", "read"]],
+                  back: [["adv_api", "intact ✓", "resp", true]],
+                  pulse: ["journals", "journal"], chainWalk: true },
+};
+
+function playStep(stepId) {
+  try {
+    const c = CHOREO[stepId] || {
+      hops: [["adv_api", stepId, "req"]],
+      back: [["adv_api", "done", "resp", true]], pulse: [] };
+    (c.pulse || []).forEach(n => pulse(n, "", 1400));
+    (c.amber || []).forEach(n => pulse(n, "amber", 1400));
+    (c.red || []).forEach(n => pulse(n, "red", 1600));
+    runHops(c.hops).then(() => runHops(c.back || [])).catch(() => {});
+    if (c.chainWalk) setTimeout(() => walkChain().catch(() => {}), 900);
+  } catch (error) { /* the show must go on */ }
+}
+
+function applyCounters(stepId) {
+  const c = CHOREO[stepId];
+  if (!c || !c.counters) return;
+  if (c.counters.journal) {
+    state.journals += c.counters.journal;
+    setChip("st-journals", state.journals);
+    bumpTable("journal", c.counters.journal);
+  }
+  if (c.counters.posting) {
+    state.legs += c.counters.posting;
+    setChip("st-legs", state.legs);
+    bumpTable("posting", c.counters.posting);
+  }
+  if (c.counters.account) bumpTable("account", c.counters.account);
+  if (c.counters.hold) bumpTable("hold", c.counters.hold);
+  if (c.chain) addChainSquares(c.chain);
+}
+
+function applyState(stepId, payload) {
+  try {
+    if (stepId === "hold") setChip("st-held", payload.amount || 0);
+    if (stepId === "capture") setChip("st-held", 0);
+    if (stepId === "balance" && payload.balances)
+      payload.balances.forEach(b =>
+        setChip("st-" + b.currency.toLowerCase(), b.balance_cents));
+    if (stepId === "fx") {
+      setChip("st-usd", payload.sell_balance_minor);
+      setChip("st-eur", payload.buy_balance_minor);
+    }
+    if (stepId === "verification") {
+      setChip("st-verify", (payload.intact ? "✓ intact" : "✗ broken")
+        + (payload.journals ? " · chain " + payload.journals : ""));
+    }
+  } catch (error) { /* state chips are decorative */ }
+}
+
+/* ---------- steps list + SSE ---------- */
 const stepsEl = document.getElementById("steps");
 const verdictEl = document.getElementById("verdict");
 const runBtn = document.getElementById("run");
@@ -97,24 +497,26 @@ function pretty(value) {
 }
 
 function addStep(event) {
-  if (document.getElementById("placeholder")) stepsEl.innerHTML = "";
+  const placeholder = document.getElementById("placeholder");
+  if (placeholder) stepsEl.innerHTML = "";
   const li = document.createElement("li");
   li.className = "step running";
   li.innerHTML =
     '<div class="step-head"><span class="dot"></span>' +
+    '<span class="sid">' + event.id + "</span>" +
     '<span class="name">' + event.name + "</span>" +
-    '<span class="req">' + event.request.method + " " + event.request.path +
-    "</span>" +
+    '<span class="req">' + event.request.method + " " +
+    event.request.path + "</span>" +
     '<span class="dur">running…</span></div>' +
     '<details><summary>request</summary><pre>' + pretty(event.request) +
     "</pre></details>";
   stepsEl.appendChild(li);
-  rows.set(event.name, li);
+  rows.set(event.id, li);
   li.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function finishStep(event) {
-  const li = rows.get(event.name);
+  const li = rows.get(event.id);
   if (!li) return;
   li.className = "step " + (event.ok ? "ok" : "fail");
   li.querySelector(".dur").textContent = event.duration_ms + " ms";
@@ -125,18 +527,21 @@ function finishStep(event) {
   head.insertBefore(status, head.lastElementChild);
   const response = document.createElement("details");
   response.innerHTML =
-    '<summary>response</summary><pre class="resp">' + pretty(event.response) +
-    "</pre>";
+    '<summary>response</summary><pre>' + pretty(event.response) + "</pre>";
   li.appendChild(response);
   if (!event.ok) response.open = true;
 }
 
 function finish(event) {
+  if (Array.isArray(event.final_balances)) {
+    event.final_balances.forEach(b =>
+      setChip("st-" + b.currency.toLowerCase(), b.balance_cents));
+  }
   verdictEl.className = "show " + (event.ok ? "ok" : "fail");
   verdictEl.innerHTML =
-    (event.ok ? "ALL GREEN — " + event.total + "/" + event.total +
-     " steps passed in " + event.total_ms + " ms"
-     : "FAILED at step “" + event.failed_at + "” — " + event.ok_count + "/" +
+    (event.ok ? "ALL GREEN — " + event.ok_count + "/" + event.total +
+     " steps in " + event.total_ms + " ms"
+     : "FAILED at “" + event.failed_at + "” — " + event.ok_count + "/" +
      event.total + " passed") +
     "<small>tenant-isolated client: " + event.client_ref +
     " · run again any time — every run uses fresh client references</small>";
@@ -150,15 +555,34 @@ runBtn.addEventListener("click", () => {
   stepsEl.innerHTML = "";
   verdictEl.className = "";
   rows.clear();
-  const source = new EventSource("/api/run");
+  state.journals = 0; state.legs = 0; state.chain = 0;
+  state.squares.forEach(s => s.remove());
+  state.squares = [];
+  chainMore.textContent = "";
+  ["journal", "posting", "account", "hold"].forEach(
+    t => { tableCounts[t].textContent = "0"; });
+  setChip("st-journals", "0"); setChip("st-legs", "0");
+  setChip("st-held", "0"); setChip("st-usd", "—");
+  setChip("st-eur", "—"); setChip("st-verify", "—");
+  let source;
+  try {
+    source = new EventSource("/api/run");
+  } catch (error) { return; }
   source.onmessage = (message) => {
-    const event = JSON.parse(message.data);
-    if (event.type === "step-start") addStep(event);
-    if (event.type === "step-done") finishStep(event);
-    if (event.type === "done") { finish(event); source.close(); }
+    let event;
+    try { event = JSON.parse(message.data); }
+    catch (error) { return; }
+    try {
+      if (event.type === "step-start") { addStep(event); playStep(event.id); }
+      if (event.type === "step-done") {
+        finishStep(event); applyCounters(event.id);
+        applyState(event.id, event.response || {});
+      }
+      if (event.type === "done") { finish(event); source.close(); }
+    } catch (error) { /* never break the stream */ }
   };
   source.onerror = () => {
-    source.close();
+    try { source.close(); } catch (error) { /* already closed */ }
     runBtn.disabled = false;
     runBtn.textContent = "Run the flow";
   };

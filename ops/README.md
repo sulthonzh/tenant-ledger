@@ -14,7 +14,8 @@ function works:
   and shown in Grafana.
 - **Alert rules** — probe failure, any failed flow step, stale runs.
 - **Grafana dashboard** — provisioned as code.
-- **E2E simulator** — one-button, browser-watchable trace of the same flow.
+- **E2E simulator** — a visual system journey: animated SVG architecture,
+  data packets flowing the real paths step by step, live state chips.
 
 ```
             ┌─────────────┐   metrics    ┌──────────────┐
@@ -56,6 +57,22 @@ resolve on the engine host, so compose runs there.
 Alerts: `LedgerHealthProbeFailing` (3m), `LedgerSyntheticStepFailed` (5m),
 `LedgerSyntheticStale` (30m without a green run) — visible in Prometheus
 `/alerts` and the Grafana dashboard.
+
+## The simulator
+
+![E2E flow simulator — animated system journey](../docs/simulator-visual-v2.png)
+
+A **visual system journey**: the SVG shows the real architecture (advisor
+and support actors → FastAPI API → validation/journals/holds core →
+database tables + triggers + hash chain), and as each of the 14 steps
+executes, labelled packets travel the actual paths — requests in blue,
+responses in green, reads in light blue, support traffic in amber, the 403
+rejection in red. Tables accumulate rows, the chain grows a sealed square
+per journal, the verification step walks the chain square by square, and
+state chips track the client's balances, held funds, journals, legs, and
+chain integrity — all driven by the same real HTTP calls (each SSE event
+carries a stable step id mapped to choreography). Keys stay server-side;
+fresh client references per run keep assertions exact.
 
 The synthetic monitor and the simulator run in their own tenants
 (`ledger-synthetic`, `ledger-simulator`) with keys issued directly into the

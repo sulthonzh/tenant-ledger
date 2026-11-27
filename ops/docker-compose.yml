@@ -60,7 +60,7 @@ services:
     build: ./simulator
     environment:
       LEDGER_URL: http://ledger:8000
-      PACE: "0.35"
+      PACE: "0.7"
       KEY_FILE: /data/keys/sim-advisor.key
       SUPPORT_KEY_FILE: /data/keys/sim-support.key
     volumes:
