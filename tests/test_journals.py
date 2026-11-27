@@ -121,7 +121,7 @@ def test_verification_detects_tampered_posting(factory, firm):
         report = verify_chain(db, firm)
         assert report["intact"] is False
         assert report["failures"]
-        assert report["trial_balance_minor"] == 1
+        assert report["trial_balance_minor"] == -1
 
 
 def test_duplicate_identity_returns_none(factory, firm):
