@@ -130,44 +130,47 @@
   .step:not(:last-child)::after { content: ""; position: absolute;
     left: 11px; bottom: -6px; width: 2px; height: 7px;
     background: var(--border); }
-  .step-head { display: flex; align-items: center; gap: 7px;
-               padding: 5px 8px 5px 24px; position: relative;
-               cursor: default; }
-  .dot { position: absolute; left: 8px; top: 9px; width: 7px; height: 7px;
+  .step-head { display: flex; flex-direction: column; gap: 2px;
+               padding: 6px 8px 5px 24px; position: relative; }
+  .step-line1 { display: flex; align-items: center; gap: 6px;
+                min-width: 0; }
+  .step-line2 { display: flex; align-items: center; gap: 6px;
+                min-width: 0; }
+  .dot { position: absolute; left: 8px; top: 10px; width: 7px; height: 7px;
          border-radius: 50%; background: var(--border-strong); }
   .step.running .dot { background: var(--warn);
-                        animation: segpulse 0.9s infinite; }
+                         animation: segpulse 0.9s infinite; }
   .step.ok .dot { background: var(--ok); box-shadow: 0 0 5px var(--ok); }
   .step.fail .dot { background: var(--destructive);
-                    box-shadow: 0 0 5px var(--destructive); }
-  .sid { font: 700 0.58rem var(--mono); color: var(--primary);
-         background: color-mix(in srgb, var(--primary) 12%, transparent);
-         border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
-         padding: 0 6px; border-radius: 5px; }
-  .name { font-size: 0.74rem; white-space: nowrap; min-width: 0;
-          overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
-  .result { font: 600 0.62rem var(--mono); color: var(--ok);
-            background: color-mix(in srgb, var(--ok) 9%, transparent);
-            border: 1px solid color-mix(in srgb, var(--ok) 28%, transparent);
-            padding: 0 6px; border-radius: 5px; white-space: nowrap;
-            max-width: 200px; overflow: hidden; text-overflow: ellipsis;
-            font-variant-numeric: tabular-nums; }
+                     box-shadow: 0 0 5px var(--destructive); }
+  .sid { font: 700 0.56rem var(--mono); color: var(--primary);
+          background: color-mix(in srgb, var(--primary) 12%, transparent);
+          border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+          padding: 0 5px; border-radius: 5px; flex: none; }
+  .name { font-size: 0.72rem; white-space: nowrap; min-width: 0;
+           overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+  .req { color: var(--muted-foreground); font: 0.58rem var(--mono);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+          flex: 0 1 auto; min-width: 0; }
+  .result { font: 600 0.58rem var(--mono); color: var(--ok);
+             background: color-mix(in srgb, var(--ok) 9%, transparent);
+             border: 1px solid color-mix(in srgb, var(--ok) 28%, transparent);
+             padding: 0 5px; border-radius: 5px; white-space: nowrap;
+             max-width: 160px; overflow: hidden; text-overflow: ellipsis;
+             font-variant-numeric: tabular-nums; flex: none; }
   .step.fail .result { color: var(--destructive);
-    background: color-mix(in srgb, var(--destructive) 9%, transparent);
-    border-color: color-mix(in srgb, var(--destructive) 28%, transparent); }
-  .req { color: var(--muted-foreground); font: 0.6rem var(--mono);
-         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-         min-width: 0; flex: 0 1 auto; }
+     background: color-mix(in srgb, var(--destructive) 9%, transparent);
+     border-color: color-mix(in srgb, var(--destructive) 28%, transparent); }
   .dur { margin-left: auto; color: var(--muted-foreground);
-         font: 0.6rem var(--mono); font-variant-numeric: tabular-nums;
-         white-space: nowrap; }
-  .status { font: 0.6rem var(--mono); padding: 0 6px; border-radius: 5px;
-            border: 1px solid var(--border-strong);
-            font-variant-numeric: tabular-nums; }
+          font: 0.58rem var(--mono); font-variant-numeric: tabular-nums;
+          white-space: nowrap; flex: none; }
+  .status { font: 0.58rem var(--mono); padding: 0 5px; border-radius: 5px;
+             border: 1px solid var(--border-strong);
+             font-variant-numeric: tabular-nums; flex: none; }
   .status.ok { color: var(--ok);
-    border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+     border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
   .status.fail { color: var(--destructive);
-    border-color: color-mix(in srgb, var(--destructive) 40%, transparent); }
+     border-color: color-mix(in srgb, var(--destructive) 40%, transparent); }
   details { border-top: 1px solid var(--border); }
   details summary { cursor: pointer; padding: 4px 8px;
                     color: var(--muted-foreground); font-size: 0.62rem;
@@ -689,14 +692,20 @@ function addStep(event) {
   const li = document.createElement("li");
   li.className = "step running entering";
   li.innerHTML =
-    '<div class="step-head"><span class="dot"></span>' +
+    '<div class="step-head">' +
+    '<div class="step-line1">' +
+    '<span class="dot"></span>' +
     '<span class="sid">' + event.id + "</span>" +
     '<span class="name">' + event.name + "</span>" +
+    '<span class="status" style="visibility:hidden">···</span>' +
+    '<span class="dur">…</span>' +
+    "</div>" +
+    '<div class="step-line2">' +
     '<span class="req">' + event.request.method + " " +
     event.request.path + "</span>" +
     '<span class="result" style="visibility:hidden">—</span>' +
-    '<span class="status" style="visibility:hidden">···</span>' +
-    '<span class="dur">…</span></div>' +
+    "</div>" +
+    "</div>" +
     '<details><summary>request</summary><pre>' + pretty(event.request) +
     "</pre></details>";
 
@@ -748,12 +757,14 @@ function finishStep(event) {
   const li = rows.get(event.id);
   if (!li) return;
   li.className = "step " + (event.ok ? "ok" : "fail");
-  li.querySelector(".dur").textContent = (event.duration_ms || 0) + " ms";
-  const status = li.querySelector(".status");
+  const line1 = li.querySelector(".step-line1");
+  const line2 = li.querySelector(".step-line2");
+  line1.querySelector(".dur").textContent = (event.duration_ms || 0) + " ms";
+  const status = line1.querySelector(".status");
   status.className = "status " + (event.ok ? "ok" : "fail");
   status.textContent = "HTTP " + event.status;
   status.style.visibility = "";
-  const chip = li.querySelector(".result");
+  const chip = line2.querySelector(".result");
   const text = resultChip(event.id, event.response);
   if (text) { chip.textContent = text; }
   chip.style.visibility = "";
