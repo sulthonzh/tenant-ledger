@@ -1,0 +1,202 @@
+"""Journal construction and the per-firm hash chain.
+
+A journal is fully built in memory (legs included) before anything is
+inserted: the content hash covers the legs, so the row is born sealed and
+nothing is ever updated. The chain head is read inside the surrounding
+write-intent transaction, so concurrent writers serialize at BEGIN and the
+chain cannot fork.
+"""
+import datetime as dt
+import hashlib
+import logging
+
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from . import config, models
+from .accounts import client_account, custody_account, fees_account
+from .errors import bad_request, not_found
+
+logger = logging.getLogger(__name__)
+
+GENESIS = config.GENESIS_HASH
+
+Leg = tuple  # (models.Account, "debit" | "credit", amount_minor:int)
+
+
+def create_movement_legs(db: Session, firm_id: str, jtype: str, client_ref: str,
+                         currency: str, amount: int) -> list[Leg]:
+    """Legs for a single-client movement against the custody/fee accounts."""
+    if jtype == "deposit":
+        return [(custody_account(db, firm_id, currency), "debit", amount),
+                (client_account(db, firm_id, client_ref, currency), "credit",
+                 amount)]
+    if jtype == "withdrawal":
+        return [(client_account(db, firm_id, client_ref, currency), "debit",
+                 amount),
+                (custody_account(db, firm_id, currency), "credit", amount)]
+    if jtype == "fee":
+        return [(client_account(db, firm_id, client_ref, currency), "debit",
+                 amount),
+                (fees_account(db, firm_id, currency), "credit", amount)]
+    raise ValueError(f"unknown movement type: {jtype}")
+
+
+def create_transfer_legs(db: Session, firm_id: str, from_ref: str, to_ref: str,
+                         currency: str, amount: int) -> list[Leg]:
+    """Legs for a client-to-client transfer: credit the sender, debit the
+    receiver — one balanced journal."""
+    return [(client_account(db, firm_id, to_ref, currency), "debit", amount),
+            (client_account(db, firm_id, from_ref, currency), "credit",
+             amount)]
+
+
+def chain_head(db: Session, firm_id: str) -> str:
+    row = db.execute(
+        select(models.Journal.entry_hash)
+        .where(models.Journal.firm_id == firm_id)
+        .order_by(models.Journal.id.desc()).limit(1)).scalar_one_or_none()
+    return row or GENESIS
+
+
+def _canonical(firm_id, jtype, client_ref, currency, occurred_on, memo, source,
+               reversal_of, hold_id, external_id,
+               legs: list[tuple[str, str, int]]) -> str:
+    parts = [firm_id, jtype, client_ref or "", currency, occurred_on,
+             memo or "", source, str(reversal_of or ""),
+             str(hold_id or ""), external_id or ""]
+    legs_part = ";".join(
+        f"{code}:{direction}:{amount}"
+        for code, direction, amount in sorted(legs))
+    return "|".join(parts) + "|" + legs_part
+
+
+def _entry_hash(prev_hash: str, canonical: str) -> str:
+    return hashlib.sha256(f"{prev_hash}|{canonical}".encode()).hexdigest()
+
+
+def create_journal(db: Session, *, firm_id: str, actor: str, jtype: str,
+                   client_ref: str | None, currency: str, occurred_on: str,
+                   source: str, legs: list[Leg], dedupe_hash: str,
+                   memo: str | None = None, external_id: str | None = None,
+                   idempotency_key: str | None = None,
+                   reversal_of: int | None = None,
+                   hold_id: int | None = None) -> models.Journal | None:
+    """Insert a sealed, balanced journal. Returns None when a journal with
+    the same identity (dedupe hash) already exists — the UNIQUE constraint
+    is the arbiter."""
+    prev = chain_head(db, firm_id)
+    canonical = _canonical(
+        firm_id, jtype, client_ref, currency, occurred_on, memo, source,
+        reversal_of, hold_id, external_id,
+        [(account.code, direction, amount) for account, direction, amount
+         in legs])
+    journal = models.Journal(
+        firm_id=firm_id, type=jtype, client_ref=client_ref,
+        currency=currency, occurred_on=occurred_on, memo=memo,
+        external_id=external_id, idempotency_key=idempotency_key,
+        source=source, dedupe_hash=dedupe_hash, expected_legs=len(legs),
+        prev_hash=prev, entry_hash=_entry_hash(prev, canonical),
+        reversal_of=reversal_of, hold_id=hold_id, created_by=actor)
+    try:
+        with db.begin_nested():
+            db.add(journal)
+            db.flush()
+            for account, direction, amount in legs:
+                db.add(models.Posting(journal_id=journal.id,
+                                      account_id=account.id,
+                                      direction=direction, amount=amount))
+            db.flush()  # fires posting_validate on the final leg
+    except IntegrityError:
+        return None
+    logger.info("journal firm=%s id=%d type=%s legs=%d amount=%d",
+                firm_id, journal.id, jtype, len(legs),
+                legs[0][2] if legs else 0)
+    return journal
+
+
+def reverse_journal(db: Session, firm_id: str, actor: str,
+                    journal_id: int) -> models.Journal:
+    original = db.execute(
+        select(models.Journal).where(models.Journal.id == journal_id,
+                                     models.Journal.firm_id == firm_id)
+    ).scalar_one_or_none()
+    if original is None:
+        raise not_found("journal not found")
+    if original.type == "reversal":
+        raise bad_request("a reversal journal cannot itself be reversed")
+    legs = db.execute(
+        select(models.Posting).where(models.Posting.journal_id == original.id)
+    ).scalars().all()
+    swapped = []
+    for leg in legs:
+        account = db.get(models.Account, leg.account_id)
+        direction = "credit" if leg.direction == "debit" else "debit"
+        swapped.append((account, direction, leg.amount))
+    reversal = create_journal(
+        db, firm_id=firm_id, actor=actor, jtype="reversal",
+        client_ref=original.client_ref, currency=original.currency,
+        occurred_on=dt.date.today().isoformat(), source="reversal",
+        legs=swapped, dedupe_hash=hashlib.sha256(
+            f"rv:{firm_id}:{original.id}".encode()).hexdigest(),
+        reversal_of=original.id)
+    if reversal is None:
+        from .errors import conflict
+        raise conflict("journal has already been reversed",
+                       extra={"journal_id": original.id})
+    return reversal
+
+
+def verify_chain(db: Session, firm_id: str) -> dict:
+    """Walk the firm's hash chain: linkage, content hashes, per-journal
+    balance, leg counts — and the global trial balance."""
+    failures: list[dict] = []
+    prev = GENESIS
+    head = GENESIS
+    count = 0
+    journals = db.execute(
+        select(models.Journal).where(models.Journal.firm_id == firm_id)
+        .order_by(models.Journal.id)).scalars().all()
+    for journal in journals:
+        count += 1
+        rows = db.execute(
+            select(models.Posting, models.Account.code)
+            .join(models.Account,
+                  models.Posting.account_id == models.Account.id)
+            .where(models.Posting.journal_id == journal.id)
+        ).all()
+        leg_view = [(code, posting.direction, posting.amount)
+                    for posting, code in rows]
+        signed = sum(posting.amount if posting.direction == "debit"
+                     else -posting.amount for posting, _code in rows)
+        reasons = []
+        if journal.prev_hash != prev:
+            reasons.append("prev_hash_mismatch")
+        recomputed = _entry_hash(journal.prev_hash, _canonical(
+            journal.firm_id, journal.type, journal.client_ref,
+            journal.currency, journal.occurred_on, journal.memo,
+            journal.source, journal.reversal_of, journal.hold_id,
+            journal.external_id, leg_view))
+        if recomputed != journal.entry_hash:
+            reasons.append("hash_mismatch")
+        if signed != 0:
+            reasons.append("unbalanced")
+        if len(rows) != journal.expected_legs:
+            reasons.append("leg_count")
+        if reasons:
+            failures.append({"journal_id": journal.id, "reasons": reasons})
+        prev = journal.entry_hash
+        head = journal.entry_hash
+
+    trial = db.execute(
+        select(func.sum(
+            case((models.Posting.direction == "debit",
+                  models.Posting.amount),
+                 else_=-models.Posting.amount)))
+        .join(models.Account,
+              models.Posting.account_id == models.Account.id)
+        .where(models.Account.firm_id == firm_id)).scalar() or 0
+    return {"intact": not failures and trial == 0,
+            "journals": count, "chain_head": head,
+            "trial_balance_minor": int(trial), "failures": failures[:20]}
