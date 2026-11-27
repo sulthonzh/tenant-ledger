@@ -25,10 +25,28 @@ PACE = float(os.environ.get("PACE", "0.7"))
 
 app = FastAPI(title="Tenant Ledger v2 E2E Simulator", version="1.2.0")
 
-# One flow at a time: a second concurrent run (SSE reconnect, overlapping
-# request) would interleave its audit writes with the in-flight run and
-# break the trail the audit step asserts on.
+# One flow at a time, with auto-expiry: if a previous run's generator
+# got stuck (client disconnected during a sleep, thread never cleaned
+# up), the lock auto-releases after a timeout so the system never
+# deadlocks.
 _run_lock = threading.Lock()
+_run_started_at = 0.0
+_RUN_TIMEOUT = 30.0  # seconds; a 14-step flow at 0.7s pace takes ~10s
+
+
+def _acquire_run_lock() -> bool:
+    global _run_started_at
+    if _run_lock.locked() and (time.time() - _run_started_at) > _RUN_TIMEOUT:
+        try:
+            _run_lock.release()
+            logger.warning("stale run lock auto-released after %.1fs",
+                           time.time() - _run_started_at)
+        except RuntimeError:
+            pass
+    if not _run_lock.acquire(blocking=False):
+        return False
+    _run_started_at = time.time()
+    return True
 
 
 def _load_keys() -> tuple[dict, dict]:
@@ -188,7 +206,7 @@ def index():
 
 @app.get("/api/run")
 def run_stream():
-    if not _run_lock.acquire(blocking=False):
+    if not _acquire_run_lock():
         return JSONResponse(status_code=409, content={"error": {
             "code": "BUSY",
             "message": "a run is already in progress"}})
