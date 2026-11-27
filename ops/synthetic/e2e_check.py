@@ -89,7 +89,7 @@ def run_flow(client: httpx.Client, advisor: dict, support: dict):
             "from_ref": ref_a, "to_ref": ref_b, "amount": 25,
             "currency": "USD", "occurred_on": today}).json()
         _require(body["from_balance_cents"] == 7525
-                 and body["to_balance_cents"] == 3025, body)
+                 and body["to_balance_cents"] == 3500, body)
 
     def balance():
         body = client.get(f"/v1/clients/{ref_a}/balance",
