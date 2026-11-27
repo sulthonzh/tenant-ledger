@@ -1,0 +1,119 @@
+name: tenant-ledger-ops
+
+services:
+  data-init:
+    image: python:3.11-slim
+    volumes:
+      - ledger-data:/data
+    command: python -c "import os; os.chown('/data', 1000, 1000)"
+    restart: "no"
+
+  ledger:
+    build: ./ledger
+    image: tenant-ledger/ledger:1.0.0
+    environment:
+      DATABASE_URL: sqlite:////data/tenant_ledger.db
+    volumes:
+      - ledger-data:/data
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    depends_on:
+      data-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  init-keys:
+    image: python:3.11-slim
+    volumes:
+      - ledger-data:/data
+      - ./synthetic:/app:ro
+    environment:
+      LEDGER_DB: /data/tenant_ledger.db
+    command: python /app/init_keys.py
+    depends_on:
+      ledger:
+        condition: service_healthy
+    restart: "no"
+
+  synthetic:
+    build: ./synthetic
+    environment:
+      LEDGER_URL: http://ledger:8000
+      SYNTHETIC_INTERVAL: ${SYNTHETIC_INTERVAL:-300}
+    volumes:
+      - ledger-data:/data
+    ports:
+      - "9101:9101"
+    depends_on:
+      ledger:
+        condition: service_healthy
+      init-keys:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  blackbox:
+    image: quay.io/prometheus/blackbox-exporter:v0.27.0
+    volumes:
+      - ./blackbox:/etc/blackbox_exporter:ro
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.4.0
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    ports:
+      - "9090:9090"
+    depends_on:
+      - synthetic
+      - blackbox
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.5.0
+    volumes:
+      - ./loki:/etc/loki:ro
+      - loki-data:/loki
+    command: -config.file=/etc/loki/loki.yml
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.5.0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./promtail:/etc/promtail:ro
+    command: -config.file=/etc/promtail/promtail.yml
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    restart: unless-stopped
+
+volumes:
+  ledger-data: {}
+  prometheus-data: {}
+  loki-data: {}
+  grafana-data: {}

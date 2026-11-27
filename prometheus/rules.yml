@@ -1,0 +1,30 @@
+groups:
+  - name: tenant-ledger
+    rules:
+      - alert: LedgerHealthProbeFailing
+        expr: probe_success{job="ledger-health"} == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ledger /health probe failing"
+          description: "The blackbox probe cannot reach {{ $labels.instance }} for 3 minutes."
+
+      - alert: LedgerSyntheticStepFailed
+        expr: ledger_e2e_step_success == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "ledger synthetic check failing at step {{ $labels.step }}"
+          description: "The synthetic E2E flow has failed at step {{ $labels.step }} for 5 minutes."
+
+      - alert: LedgerSyntheticStale
+        expr: (time() - ledger_e2e_last_success_timestamp_seconds > 1800)
+          and (ledger_e2e_last_success_timestamp_seconds > 0)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "no successful synthetic run in 30 minutes"
+          description: "The synthetic monitor has not completed a successful full flow recently."
