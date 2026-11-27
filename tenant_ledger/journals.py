@@ -10,7 +10,7 @@ import datetime as dt
 import hashlib
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -45,10 +45,10 @@ def create_movement_legs(db: Session, firm_id: str, jtype: str, client_ref: str,
 
 def create_transfer_legs(db: Session, firm_id: str, from_ref: str, to_ref: str,
                          currency: str, amount: int) -> list[Leg]:
-    """Legs for a client-to-client transfer: credit the sender, debit the
-    receiver — one balanced journal."""
-    return [(client_account(db, firm_id, to_ref, currency), "debit", amount),
-            (client_account(db, firm_id, from_ref, currency), "credit",
+    """Legs for a client-to-client transfer: the receiver's liability grows
+    (credit), the sender's shrinks (debit) — one balanced journal."""
+    return [(client_account(db, firm_id, from_ref, currency), "debit", amount),
+            (client_account(db, firm_id, to_ref, currency), "credit",
              amount)]
 
 

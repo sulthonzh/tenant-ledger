@@ -106,6 +106,7 @@ def test_reversal_negates_legs_and_keeps_history(factory, firm):
 def test_verification_detects_tampered_posting(factory, firm):
     with factory() as db:
         _movement(db, firm, amount=10000)
+        db.commit()
         assert verify_chain(db, firm)["intact"] is True
     # simulate an attacker with direct DB access: drop the append-only
     # trigger, mutate a posting, restore the trigger

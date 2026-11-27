@@ -6,17 +6,24 @@ from sqlalchemy.orm import Session
 from . import models
 
 
-def _signed_amount():
-    return case((models.Posting.direction == "credit",
-                 models.Posting.amount),
-                else_=-models.Posting.amount)
+def _balance_expr():
+    """Kind-aware sign: custody (asset) is debit-normal; client liabilities
+    and income are credit-normal. A positive balance always means 'more of
+    what the account tracks'."""
+    debit_normal = case((models.Posting.direction == "debit",
+                         models.Posting.amount), else_=-models.Posting.amount)
+    credit_normal = case((models.Posting.direction == "credit",
+                          models.Posting.amount),
+                         else_=-models.Posting.amount)
+    return case((models.Account.kind == "custody", debit_normal),
+                else_=credit_normal)
 
 
 def client_balance(db: Session, firm_id: str, ref: str,
                    as_of: str | None = None) -> list[dict]:
     """Credit balance (what the firm owes the client) per currency."""
     query = (
-        select(models.Account.currency, func.sum(_signed_amount()))
+        select(models.Account.currency, func.sum(_balance_expr()))
         .join(models.Posting,
               models.Posting.account_id == models.Account.id)
         .join(models.Journal, models.Posting.journal_id == models.Journal.id)
@@ -34,7 +41,7 @@ def account_balances(db: Session, firm_id: str) -> dict[str, list[dict]]:
     """Balances by account code — the chart of accounts view."""
     rows = db.execute(
         select(models.Account.code, models.Account.currency,
-               func.sum(_signed_amount()))
+               func.sum(_balance_expr()))
         .join(models.Posting,
               models.Posting.account_id == models.Account.id)
         .where(models.Account.firm_id == firm_id)
@@ -48,11 +55,13 @@ def account_balances(db: Session, firm_id: str) -> dict[str, list[dict]]:
 
 
 def trial_balance(db: Session, firm_id: str) -> int:
-    """Sum of all signed postings across every account: zero by invariant."""
+    """Sum of debit-positive postings across every account: zero by
+    invariant (total debits equal total credits)."""
     total = db.execute(
-        select(func.sum(func.case(
-            (models.Posting.direction == "debit", models.Posting.amount),
-            else_=-models.Posting.amount)))
+        select(func.sum(
+            case((models.Posting.direction == "debit",
+                  models.Posting.amount),
+                 else_=-models.Posting.amount)))
         .join(models.Account,
               models.Posting.account_id == models.Account.id)
         .where(models.Account.firm_id == firm_id)).scalar()
@@ -63,7 +72,7 @@ def list_accounts(db: Session, firm_id: str) -> list[dict]:
     rows = db.execute(
         select(models.Account.code, models.Account.kind, models.Account.ref,
                models.Account.currency, models.Account.created_at,
-               func.sum(_signed_amount()))
+               func.sum(_balance_expr()))
         .join(models.Posting,
               models.Posting.account_id == models.Account.id)
         .where(models.Account.firm_id == firm_id)

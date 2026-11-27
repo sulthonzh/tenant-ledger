@@ -21,7 +21,7 @@ The ledger is the firm's book of client money (fund-administrator pattern):
 | deposit to C | custody:default | client:C |
 | withdrawal from C | client:C | custody:default |
 | fee to C | client:C | income:fees |
-| transfer A to B | client:B | client:A |
+| transfer A to B | client:A | client:B |
 | reversal | the original journal's legs, direction-swapped |
 
 Invariants:
