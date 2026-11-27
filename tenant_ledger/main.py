@@ -3,8 +3,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from . import config
+from . import config, errors
 from .db import init_db, make_engine, make_sessionmaker
+from .routers import (accounts, audit, clients, holds, imports, journals,
+                      transfers, verification)
 
 
 def create_app(db_url: str | None = None) -> FastAPI:
@@ -33,6 +35,12 @@ def create_app(db_url: str | None = None) -> FastAPI:
     )
     app.state.engine = engine
     app.state.session_factory = session_factory
+
+    for router in (imports.router, clients.router, journals.router,
+                   transfers.router, holds.router, accounts.router,
+                   verification.router, audit.router):
+        app.include_router(router)
+    errors.install_error_handlers(app)
 
     @app.get("/health", tags=["ops"])
     def health() -> dict[str, str]:

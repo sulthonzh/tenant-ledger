@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from . import config, models
 from .accounts import client_account, custody_account, fees_account
+from .audit import record
 from .errors import bad_request, not_found
 
 logger = logging.getLogger(__name__)
@@ -145,6 +146,9 @@ def reverse_journal(db: Session, firm_id: str, actor: str,
         from .errors import conflict
         raise conflict("journal has already been reversed",
                        extra={"journal_id": original.id})
+    record(db, firm_id, actor, "journal.reverse", "journal", reversal.id, {
+        "original_journal_id": original.id,
+        "reversal_journal_id": reversal.id})
     return reversal
 
 
