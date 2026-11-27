@@ -16,93 +16,109 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .wrap { max-width: 1020px; margin: 0 auto; padding: 24px 18px 60px; }
-  h1 { font-size: 1.3rem; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 16px 60px; }
+  h1 { font-size: 1.25rem; margin: 0 0 4px; letter-spacing: -0.01em; }
   h1 span { color: var(--accent); }
-  .sub { color: var(--muted); font-size: 0.85rem; margin: 0 0 14px;
-         max-width: 60ch; }
+  .sub { color: var(--muted); font-size: 0.84rem; margin: 0 0 12px;
+         max-width: 72ch; }
   header { display: flex; flex-wrap: wrap; align-items: center;
-           justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+           justify-content: space-between; gap: 12px; margin-bottom: 12px; }
   #run { font: 600 0.95rem var(--mono); color: var(--bg);
          background: var(--accent); border: none; border-radius: 8px;
          padding: 10px 22px; cursor: pointer; }
   #run:disabled { background: var(--line); color: var(--muted); cursor: wait; }
   #verdict { border: 1px solid var(--line); border-radius: 10px;
-             padding: 12px 16px; margin-bottom: 14px; display: none;
-             font-family: var(--mono); font-size: 0.92rem; }
+             padding: 11px 16px; margin-bottom: 14px; display: none;
+             font-family: var(--mono); font-size: 0.9rem; }
   #verdict.show { display: block; }
   #verdict.ok { border-color: rgba(126,231,135,.4);
                 background: rgba(126,231,135,.07); color: var(--ok); }
   #verdict.fail { border-color: rgba(255,123,114,.4);
                   background: rgba(255,123,114,.07); color: var(--bad); }
   #verdict small { color: var(--muted); display: block; margin-top: 4px; }
+
+  /* two columns: the diagram floats (sticky) while the process descends */
+  .layout { display: grid; grid-template-columns: minmax(430px, 44%) 1fr;
+            gap: 16px; align-items: start; }
+  .diacol { position: sticky; top: 12px; }
   #diagram { border: 1px solid var(--line); border-radius: 12px;
-             background: var(--panel); padding: 8px; margin-bottom: 12px;
-             overflow-x: auto; }
-  #svg { display: block; min-width: 860px; width: 100%; height: auto; }
+             background: var(--panel); padding: 8px; }
+  #svg { display: block; width: 100%; height: auto; }
+  #state { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .schip { border: 1px solid var(--line); background: var(--panel-2);
+           border-radius: 999px; padding: 3px 11px; font: 0.74rem var(--mono);
+           color: var(--muted); }
+  .schip b { color: var(--ink); font-weight: 600; }
+  .schip.good b { color: var(--ok); }
+  @media (max-width: 1060px) {
+    .layout { grid-template-columns: 1fr; }
+    .diacol { position: sticky; top: 0; z-index: 6;
+              background: var(--bg); padding: 8px 0 10px;
+              margin: -8px 0 0; }
+    #diagram { max-height: 52vh; overflow: hidden; }
+    #svg { max-height: 46vh; }
+  }
+
   .nrect { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.2;
-           rx: 9; transition: stroke .25s, stroke-width .25s; }
+           rx: 8; transition: stroke .25s, stroke-width .25s; }
   g.node.pulse .nrect { stroke: var(--accent); stroke-width: 2.6; }
   g.node.pulse-amber .nrect { stroke: var(--warn); stroke-width: 2.6; }
   g.node.pulse-red .nrect { stroke: var(--bad); stroke-width: 2.6; }
   g.node.pulse-green .nrect { stroke: var(--ok); stroke-width: 2.6; }
-  .nlabel { fill: var(--ink); font: 600 12px var(--mono); }
-  .nsub { fill: var(--muted); font: 10px var(--mono); }
+  .nlabel { fill: var(--ink); font: 600 11px var(--mono); }
+  .nsub { fill: var(--muted); font: 9px var(--mono); }
   .path { fill: none; stroke: #2c3d52; stroke-width: 1.6;
           marker-end: url(#arrow); }
   .path.lit { stroke: var(--accent); }
   .path.lit-read { stroke: var(--read); }
   .path.lit-warn { stroke: var(--warn); }
   .cnt { fill: var(--accent); font: 700 11px var(--mono); }
-  .cnt.warn { fill: var(--warn); }
-  .chip { fill: #0e2a44; }
-  .chainbox { fill: none; stroke: #31465f; }
   .square { fill: #1d3450; stroke: #33507a; }
   .square.on { fill: var(--accent); stroke: var(--accent); }
   .square.walk { fill: var(--ok); stroke: var(--ok); }
-  #state { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-  .schip { border: 1px solid var(--line); background: var(--panel-2);
-           border-radius: 999px; padding: 4px 12px; font: 0.78rem var(--mono);
-           color: var(--muted); }
-  .schip b { color: var(--ink); font-weight: 600; }
-  .schip.good b { color: var(--ok); }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 10px 2px;
+            font: 0.7rem var(--mono); color: var(--muted); }
+  .legend i { display: inline-block; width: 9px; height: 9px;
+              border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  /* descending process: connected step cards on a vertical spine */
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .step { border: 1px solid var(--line); border-radius: 9px;
-          background: var(--panel); overflow: hidden; }
+          background: var(--panel); overflow: hidden; position: relative; }
+  .step:not(:last-child)::after { content: ""; position: absolute;
+    left: 13px; bottom: -9px; width: 2px; height: 10px;
+    background: var(--line); }
   .step-head { display: flex; align-items: center; gap: 9px;
-               padding: 8px 12px; }
-  .dot { width: 9px; height: 9px; border-radius: 50%;
-         background: var(--line); flex: none; }
+               padding: 8px 12px 8px 30px; position: relative; }
+  .dot { position: absolute; left: 9px; top: 13px; width: 9px; height: 9px;
+         border-radius: 50%; background: var(--line); }
   .step.running .dot { background: var(--warn);
                         animation: pulse 0.9s infinite; }
-  .step.ok .dot { background: var(--ok); }
-  .step.fail .dot { background: var(--bad); }
+  .step.ok .dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  .step.fail .dot { background: var(--bad); box-shadow: 0 0 6px var(--bad); }
   @keyframes pulse { 50% { opacity: 0.25; } }
-  .sid { font: 700 0.68rem var(--mono); color: var(--accent);
-         background: rgba(78,161,255,0.12); border: 1px solid rgba(78,161,255,0.3);
+  .sid { font: 700 0.66rem var(--mono); color: var(--accent);
+         background: rgba(78,161,255,0.12);
+         border: 1px solid rgba(78,161,255,0.3);
          padding: 1px 7px; border-radius: 6px; }
-  .name { font-size: 0.88rem; }
-  .req { color: var(--muted); font: 0.72rem var(--mono); }
-  .dur { margin-left: auto; color: var(--muted); font: 0.72rem var(--mono); }
-  .status { font: 0.72rem var(--mono); padding: 1px 7px; border-radius: 6px;
+  .name { font-size: 0.86rem; }
+  .req { color: var(--muted); font: 0.7rem var(--mono); }
+  .dur { margin-left: auto; color: var(--muted); font: 0.7rem var(--mono); }
+  .status { font: 0.7rem var(--mono); padding: 1px 7px; border-radius: 6px;
             border: 1px solid var(--line); }
   .status.ok { color: var(--ok); border-color: rgba(126,231,135,.4); }
   .status.fail { color: var(--bad); border-color: rgba(255,123,114,.4); }
   details { border-top: 1px solid var(--line); }
   details summary { cursor: pointer; padding: 6px 12px; color: var(--muted);
-                    font-size: 0.75rem; font-family: var(--mono);
+                    font-size: 0.73rem; font-family: var(--mono);
                     list-style: none; }
   details summary::before { content: "\25B8 "; }
   details[open] summary::before { content: "\25BE "; }
   pre { margin: 0; padding: 2px 12px 10px; overflow-x: auto;
-        font: 0.74rem/1.5 var(--mono); }
-  .empty { color: var(--muted); font-family: var(--mono); font-size: 0.85rem;
+        font: 0.72rem/1.5 var(--mono); }
+  .empty { color: var(--muted); font-family: var(--mono); font-size: 0.84rem;
            border: 1px dashed var(--line); border-radius: 10px;
-           padding: 20px; text-align: center; }
-  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 10px 4px;
-            font: 0.72rem var(--mono); color: var(--muted); }
-  .legend i { display: inline-block; width: 10px; height: 10px;
-              border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+           padding: 18px; text-align: center; }
 </style>
 </head>
 <body>
@@ -111,9 +127,9 @@
     <div>
       <h1>Tenant Ledger v2 — <span>E2E Flow Simulator</span></h1>
       <p class="sub">One button runs the full 14-step money journey against the live
-      ledger. The diagram shows the real system — actors, API, core, database —
-      with data packets flowing along the actual paths as each step executes.
-      Keys stay server-side; only traces reach this page.</p>
+      ledger. The diagram floats alongside and descends with the process —
+      actor, API, core, database — with real data packets falling through the
+      system as each step executes. Keys stay server-side.</p>
     </div>
     <button id="run">Run the flow</button>
   </header>
@@ -128,23 +144,27 @@
     <span><i style="background:#ff7b72"></i>rejected</span>
   </div>
 
-  <div id="diagram">
-    <svg id="svg" viewBox="0 0 980 470" aria-label="System flow diagram"></svg>
-  </div>
+  <div class="layout">
+    <div class="diacol">
+      <div id="diagram">
+        <svg id="svg" viewBox="0 0 480 620" aria-label="Descending system flow diagram"></svg>
+      </div>
+      <div id="state">
+        <span class="schip">client <b id="st-client">—</b></span>
+        <span class="schip">USD <b id="st-usd">—</b></span>
+        <span class="schip">EUR <b id="st-eur">—</b></span>
+        <span class="schip">held <b id="st-held">0</b></span>
+        <span class="schip">journals <b id="st-journals">0</b></span>
+        <span class="schip">legs <b id="st-legs">0</b></span>
+        <span class="schip good">verify <b id="st-verify">—</b></span>
+      </div>
+    </div>
 
-  <div id="state">
-    <span class="schip">client <b id="st-client">—</b></span>
-    <span class="schip">USD <b id="st-usd">—</b></span>
-    <span class="schip">EUR <b id="st-eur">—</b></span>
-    <span class="schip">held <b id="st-held">0</b></span>
-    <span class="schip">journals <b id="st-journals">0</b></span>
-    <span class="schip">legs <b id="st-legs">0</b></span>
-    <span class="schip good">verification <b id="st-verify">—</b></span>
+    <ol id="steps">
+      <li class="empty" id="placeholder">press “Run the flow” — the process
+      descends here, step by step, while the diagram floats alongside</li>
+    </ol>
   </div>
-
-  <ol id="steps">
-    <li class="empty" id="placeholder">press “Run the flow” to watch the full journey</li>
-  </ol>
 </div>
 
 <script>
@@ -159,34 +179,33 @@ function el(name, attrs, parent) {
   return node;
 }
 
-/* ---------- diagram: nodes, tables, paths ---------- */
+/* ---------- descending diagram: actor -> api -> core -> data ---------- */
 const NODES = {
-  support:   { x: 20,  y: 30,  w: 130, h: 50, label: "SUPPORT",  sub: "read-only key" },
-  advisor:   { x: 20,  y: 150, w: 130, h: 64, label: "ADVISOR",  sub: "X-API-Key" },
-  api:       { x: 240, y: 160, w: 150, h: 90, label: "LEDGER API", sub: "FastAPI · /v1" },
-  validation:{ x: 450, y: 90,  w: 150, h: 50, label: "validation", sub: "reason codes" },
-  journals:  { x: 450, y: 175, w: 150, h: 76, label: "journals",  sub: "legs · hash seal" },
-  holds:     { x: 450, y: 300, w: 150, h: 50, label: "holds",     sub: "reserve → capture" },
+  advisor:   { x: 20,  y: 20,  w: 200, h: 60, label: "ADVISOR",   sub: "X-API-Key · read/write" },
+  support:   { x: 260, y: 20,  w: 200, h: 60, label: "SUPPORT",   sub: "read-only key" },
+  api:       { x: 110, y: 120, w: 260, h: 66, label: "LEDGER API", sub: "FastAPI · /v1" },
+  validation:{ x: 16,  y: 224, w: 138, h: 54, label: "validation", sub: "reason codes" },
+  journals:  { x: 166, y: 212, w: 168, h: 130, label: "journals", sub: "legs · hash seal" },
+  holds:     { x: 346, y: 224, w: 118, h: 54, label: "holds",     sub: "reserve → capture" },
 };
 const TABLES = {
-  account: { x: 700, y: 40,  label: "account",  sub: "chart per currency" },
-  journal: { x: 700, y: 100, label: "journal",  sub: "sealed · chained" },
-  posting: { x: 700, y: 160, label: "posting",  sub: "debit / credit legs" },
-  hold:    { x: 700, y: 220, label: "hold",     sub: "active|captured" },
-  audit:   { x: 700, y: 280, label: "audit_log",sub: "append-only" },
+  account: { x: 16,  label: "account",  sub: "per currency" },
+  journal: { x: 112, label: "journal",  sub: "sealed" },
+  posting: { x: 208, label: "posting",  sub: "DR / CR legs" },
+  hold:    { x: 304, label: "hold",     sub: "lifecycle" },
+  audit:   { x: 400, label: "audit_log",sub: "append-only" },
 };
 const PATHS = {
-  adv_api:  "M150,182 C195,182 195,190 240,190",
-  sup_api:  "M150,55 C200,55 200,175 240,175",
-  api_val:  "M390,180 C425,180 425,115 450,115",
-  api_jrn:  "M390,205 C425,205 425,213 450,213",
-  api_hld:  "M390,230 C425,255 425,325 450,325",
-  jrn_acc:  "M600,190 C655,190 655,63 700,63",
-  jrn_jrn:  "M600,205 C655,205 655,123 700,123",
-  jrn_pst:  "M600,220 C655,220 655,183 700,183",
-  hld_tbl:  "M600,325 C655,325 655,243 700,243",
-  jrn_aud:  "M525,251 C525,360 655,360 700,303",
-  jrn_chain:"M575,251 C575,320 575,320 575,385",
+  adv_api:  "M120,80 C120,102 180,102 180,120",
+  sup_api:  "M360,80 C360,102 300,102 300,120",
+  api_val:  "M150,186 C150,210 85,206 85,224",
+  api_jrn:  "M240,186 L240,212",
+  api_hld:  "M330,186 C330,210 405,206 405,224",
+  jrn_acc:  "M198,342 C160,360 80,350 60,372",
+  jrn_jrn:  "M222,342 C210,360 160,352 156,372",
+  jrn_pst:  "M246,342 C250,360 252,352 252,372",
+  jrn_aud:  "M286,342 C320,360 430,350 444,372",
+  hld_tbl:  "M405,278 C405,320 348,340 348,372",
 };
 
 el("defs", {});
@@ -203,12 +222,12 @@ const nodeEls = {};
 for (const id in NODES) {
   const n = NODES[id];
   const g = el("g", { class: "node", id: "n-" + id });
-  el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 9,
+  el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8,
                class: "nrect" }, g);
-  const label = el("text", { x: n.x + n.w / 2, y: n.y + 24,
+  const label = el("text", { x: n.x + n.w / 2, y: n.y + 26,
     "text-anchor": "middle", class: "nlabel" }, g);
   label.textContent = n.label;
-  const sub = el("text", { x: n.x + n.w / 2, y: n.y + 40,
+  const sub = el("text", { x: n.x + n.w / 2, y: n.y + 43,
     "text-anchor": "middle", class: "nsub" }, g);
   sub.textContent = n.sub;
   nodeEls[id] = g;
@@ -218,35 +237,42 @@ const tableEls = {}, tableCounts = {};
 for (const id in TABLES) {
   const t = TABLES[id];
   const g = el("g", { class: "node", id: "t-" + id });
-  el("rect", { x: t.x, y: t.y, width: 250, height: 46, rx: 8,
+  el("rect", { x: t.x, y: 372, width: 64, height: 58, rx: 8,
                class: "nrect" }, g);
-  el("circle", { cx: t.x + 14, cy: t.y + 23, r: 5, fill: "#33507a" }, g);
-  const label = el("text", { x: t.x + 26, y: t.y + 20, class: "nlabel" }, g);
+  const label = el("text", { x: t.x + 32, y: 394, "text-anchor": "middle",
+    class: "nlabel" }, g);
   label.textContent = t.label;
-  const sub = el("text", { x: t.x + 26, y: t.y + 34, class: "nsub" }, g);
+  const sub = el("text", { x: t.x + 32, y: 409, "text-anchor": "middle",
+    class: "nsub" }, g);
   sub.textContent = t.sub;
-  tableCounts[id] = el("text", { x: t.x + 236, y: t.y + 28,
-    "text-anchor": "end", class: "cnt", id: "cnt-" + id }, g);
+  tableCounts[id] = el("text", { x: t.x + 32, y: 425,
+    "text-anchor": "middle", class: "cnt", id: "cnt-" + id }, g);
   tableCounts[id].textContent = "0";
   tableEls[id] = g;
 }
-el("rect", { x: 700, y: 336, width: 250, height: 26, rx: 6,
+el("rect", { x: 16, y: 448, width: 448, height: 24, rx: 6,
   fill: "none", stroke: "#7a3b3b", "stroke-dasharray": "4 3" });
-const trig = el("text", { x: 825, y: 353, "text-anchor": "middle",
-  fill: "#ff9d97", style: "font:10px var(--mono)" });
-trig.textContent = "DB TRIGGERS · balance-to-zero · append-only";
+const trig = el("text", { x: 240, y: 464, "text-anchor": "middle",
+  fill: "#ff9d97", style: "font:9.5px var(--mono)" });
+trig.textContent = "DB TRIGGERS · balance-to-zero · leg count · append-only";
 
-const chainG = el("g", { id: "chain" });
-el("rect", { x: 450, y: 385, width: 280, height: 60, rx: 9,
-  class: "chainbox" }, chainG);
-const chainLabel = el("text", { x: 462, y: 404, class: "nlabel",
-  fill: "#7ee787" }, chainG);
+/* hash chain lives inside the journals node */
+const chainLabel = el("text", { x: 174, y: 280, class: "nlabel",
+  fill: "#7ee787", style: "font:600 9.5px var(--mono)" });
 chainLabel.textContent = "hash chain";
-const chainSub = el("text", { x: 462, y: 436, class: "nsub" }, chainG);
-chainSub.textContent = "entry_hash = sha256(prev | journal+legs)";
-const squaresG = el("g", {}, chainG);
-const chainMore = el("text", { x: 700, y: 428, class: "nsub",
-  "text-anchor": "end" }, chainG);
+const squaresG = el("g", {});
+const chainMore = el("text", { x: 322, y: 292, class: "nsub",
+  "text-anchor": "end" });
+
+const flowNote = el("text", { x: 240, y: 500, "text-anchor": "middle",
+  class: "nsub", style: "font:9.5px var(--mono)" });
+flowNote.textContent = "every journal sealed: entry_hash = sha256(prev | journal + legs)";
+const flowNote2 = el("text", { x: 240, y: 516, "text-anchor": "middle",
+  class: "nsub", style: "font:9.5px var(--mono)" });
+flowNote2.textContent = "trial balance per currency ≡ 0 · custody = clients + income + equity";
+const flowNote3 = el("text", { x: 240, y: 548, "text-anchor": "middle",
+  class: "nlabel", style: "font:600 11px var(--mono); fill:#9aa7b4" });
+flowNote3.textContent = "↓ the process descends: actor → api → core → data ↓";
 
 /* ---------- state ---------- */
 const state = { journals: 0, legs: 0, chain: 0, squares: [] };
@@ -270,8 +296,9 @@ function pulse(nodeId, mode, ms) {
 function lightPath(pathId, mode, ms) {
   const path = pathEls[pathId];
   if (!path) return;
-  path.classList.add("lit" + (mode ? "-" + mode : ""));
-  setTimeout(() => path.classList.remove("lit" + (mode ? "-" : "")), ms || 1100);
+  const cls = "lit" + (mode ? "-" + mode : "");
+  path.classList.add(cls);
+  setTimeout(() => path.classList.remove(cls), ms || 1100);
 }
 
 /* ---------- packets ---------- */
@@ -285,8 +312,8 @@ function movePacket(pathId, label, kind, reverse) {
     if (!path) { resolve(); return; }
     const total = path.getTotalLength();
     const g = el("g", {}, packetLayer);
-    const width = Math.max(46, label.length * 7.2 + 14);
-    const rect = el("rect", { x: 0, y: -11, width: width, height: 21,
+    const width = Math.max(44, label.length * 7.0 + 14);
+    el("rect", { x: 0, y: -11, width: width, height: 21,
       rx: 10, fill: "#0d1520", stroke: COLORS[kind] || COLORS.req,
       "stroke-width": 1.4 }, g);
     const text = el("text", { x: width / 2, y: 3, "text-anchor": "middle",
@@ -329,13 +356,15 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function addChainSquares(count) {
   state.chain += count;
   const shown = state.squares.length;
-  for (let i = 0; i < count && shown + i < 13; i++) {
-    const square = el("rect", { x: 548 + (shown + i) * 18, y: 402,
-      width: 13, height: 13, rx: 3, class: "square" }, squaresG);
+  for (let i = 0; i < count && shown + i < 18; i++) {
+    const index = shown + i;
+    const col = index % 9, row = Math.floor(index / 9);
+    const square = el("rect", { x: 174 + col * 16, y: 288 + row * 16,
+      width: 12, height: 12, rx: 3, class: "square" }, squaresG);
     state.squares.push(square);
     setTimeout(() => square.classList.add("on"), i * 160);
   }
-  chainMore.textContent = state.chain > 13 ? "+" + (state.chain - 13) : "";
+  chainMore.textContent = state.chain > 18 ? "+" + (state.chain - 18) : "";
 }
 
 async function walkChain() {
@@ -345,7 +374,7 @@ async function walkChain() {
   }
 }
 
-/* ---------- choreography ---------- */
+/* ---------- choreography (unchanged ids, descending geometry) ---------- */
 const CHOREO = {
   health: { hops: [["adv_api", "GET /health", "req"]],
             back: [["adv_api", "200 ok", "resp", true]],
@@ -485,7 +514,7 @@ function applyState(stepId, payload) {
   } catch (error) { /* state chips are decorative */ }
 }
 
-/* ---------- steps list + SSE ---------- */
+/* ---------- descending steps list + SSE ---------- */
 const stepsEl = document.getElementById("steps");
 const verdictEl = document.getElementById("verdict");
 const runBtn = document.getElementById("run");

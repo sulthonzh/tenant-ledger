@@ -10,11 +10,12 @@ the real ones.
 import datetime as dt
 import json
 import os
+import threading
 import time
 
 import httpx
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 LEDGER_URL = os.environ.get("LEDGER_URL", "http://ledger:8000")
 KEY_FILE = os.environ.get("KEY_FILE", "/data/keys/sim-advisor.key")
@@ -22,7 +23,12 @@ SUPPORT_KEY_FILE = os.environ.get("SUPPORT_KEY_FILE",
                                   "/data/keys/sim-support.key")
 PACE = float(os.environ.get("PACE", "0.7"))
 
-app = FastAPI(title="Tenant Ledger v2 E2E Simulator", version="1.1.0")
+app = FastAPI(title="Tenant Ledger v2 E2E Simulator", version="1.2.0")
+
+# One flow at a time: a second concurrent run (SSE reconnect, overlapping
+# request) would interleave its audit writes with the in-flight run and
+# break the trail the audit step asserts on.
+_run_lock = threading.Lock()
 
 
 def _load_keys() -> tuple[dict, dict]:
@@ -182,44 +188,53 @@ def index():
 
 @app.get("/api/run")
 def run_stream():
+    if not _run_lock.acquire(blocking=False):
+        return JSONResponse(status_code=409, content={"error": {
+            "code": "BUSY",
+            "message": "a run is already in progress"}})
     advisor, support = _load_keys()
 
     def events():
-        steps, ref_a = _flow(advisor, support)
-        started = time.monotonic()
-        ok_count = 0
-        failed_at = None
-        with httpx.Client(base_url=LEDGER_URL, timeout=10) as client:
-            for step_id, name, request_view, runner, checker in steps:
-                yield _event({"type": "step-start", "id": step_id,
-                              "name": name, "request": request_view})
-                step_started = time.monotonic()
+        try:
+            steps, ref_a = _flow(advisor, support)
+            started = time.monotonic()
+            ok_count = 0
+            failed_at = None
+            with httpx.Client(base_url=LEDGER_URL, timeout=10) as client:
+                for step_id, name, request_view, runner, checker in steps:
+                    yield _event({"type": "step-start", "id": step_id,
+                                  "name": name, "request": request_view})
+                    step_started = time.monotonic()
+                    try:
+                        status, payload = runner(client)
+                        ok = checker(status, payload)
+                    except Exception as exc:  # simulator never dies mid-stream
+                        ok, status, payload = False, 0, {"error": str(exc)}
+                    duration_ms = round(
+                        (time.monotonic() - step_started) * 1000, 1)
+                    if ok:
+                        ok_count += 1
+                    else:
+                        failed_at = failed_at or name
+                    yield _event({"type": "step-done", "id": step_id,
+                                  "name": name, "ok": ok, "status": status,
+                                  "duration_ms": duration_ms,
+                                  "response": payload})
+                    time.sleep(PACE)
+                final_balances = []
                 try:
-                    status, payload = runner(client)
-                    ok = checker(status, payload)
-                except Exception as exc:  # a simulator must not die mid-stream
-                    ok, status, payload = False, 0, {"error": str(exc)}
-                duration_ms = round((time.monotonic() - step_started) * 1000, 1)
-                if ok:
-                    ok_count += 1
-                else:
-                    failed_at = failed_at or name
-                yield _event({"type": "step-done", "id": step_id,
-                              "name": name, "ok": ok, "status": status,
-                              "duration_ms": duration_ms,
-                              "response": payload})
-                time.sleep(PACE)
-            final_balances = []
-            try:
-                final_balances = client.get(
-                    f"/v1/clients/{ref_a}/balance",
-                    headers=advisor).json().get("balances", [])
-            except Exception:
-                pass
-        total_ms = round((time.monotonic() - started) * 1000, 1)
-        yield _event({"type": "done", "ok": failed_at is None,
-                      "ok_count": ok_count, "total": len(steps),
-                      "total_ms": total_ms, "failed_at": failed_at,
-                      "client_ref": ref_a,
-                      "final_balances": final_balances})
+                    final_balances = client.get(
+                        f"/v1/clients/{ref_a}/balance",
+                        headers=advisor).json().get("balances", [])
+                except Exception:
+                    pass
+            total_ms = round((time.monotonic() - started) * 1000, 1)
+            yield _event({"type": "done", "ok": failed_at is None,
+                          "ok_count": ok_count, "total": len(steps),
+                          "total_ms": total_ms, "failed_at": failed_at,
+                          "client_ref": ref_a,
+                          "final_balances": final_balances})
+        finally:
+            _run_lock.release()
+
     return StreamingResponse(events(), media_type="text/event-stream")
