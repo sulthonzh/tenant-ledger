@@ -56,6 +56,24 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  simulator:
+    build: ./simulator
+    environment:
+      LEDGER_URL: http://ledger:8000
+      PACE: "0.35"
+      KEY_FILE: /data/keys/sim-advisor.key
+      SUPPORT_KEY_FILE: /data/keys/sim-support.key
+    volumes:
+      - ledger-data:/data:ro
+    ports:
+      - "8220:8000"
+    depends_on:
+      ledger:
+        condition: service_healthy
+      init-keys:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   blackbox:
     image: quay.io/prometheus/blackbox-exporter:v0.27.0
     volumes:

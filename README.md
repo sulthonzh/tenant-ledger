@@ -64,10 +64,22 @@ never mixes with real firms, and every run re-proves tenant isolation.
 
 | Service | URL |
 |---|---|
+| **E2E simulator** | `:8220` — one button, live step-by-step trace of the full flow |
 | Grafana | `:3300` (anonymous viewer; admin login for editing) |
 | Prometheus | `:9190` (targets, alerts, rules) |
 | Synthetic metrics | `:9101/metrics` |
 | Ledger API | `:8100/docs` |
+
+## The simulator
+
+![E2E flow simulator — all 11 steps green](docs/simulator-e2e-final.png)
+
+The simulator runs the same 11-step flow as the synthetic monitor, but on
+demand and watchable: a FastAPI backend (which holds the API keys — they
+never reach the browser) executes each step against the live ledger and
+streams request/response traces to the page over Server-Sent Events. Every
+run uses fresh client references, so the assertions stay exact. The
+inter-step pause is presentation only; per-step durations are real.
 
 ## Notes
 
