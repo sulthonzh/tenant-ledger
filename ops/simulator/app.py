@@ -1,10 +1,10 @@
-"""E2E flow simulator: runs the full ledger flow on demand and streams a
-step-by-step trace to the browser via Server-Sent Events.
+"""E2E flow simulator for the v2 ledger: runs the full flow on demand and
+streams a step-by-step trace to the browser via Server-Sent Events.
 
 The API keys stay server-side (read from the shared volume); the page never
 sees them. Each step is a real HTTP call against the live ledger — the
-inter-step pacing delay is presentation only; the per-step durations shown
-are the real ones.
+inter-step pacing delay is presentation only; per-step durations shown are
+the real ones.
 """
 import datetime as dt
 import json
@@ -16,11 +16,12 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, StreamingResponse
 
 LEDGER_URL = os.environ.get("LEDGER_URL", "http://ledger:8000")
-KEY_FILE = os.environ.get("KEY_FILE", "/data/keys/advisor.key")
-SUPPORT_KEY_FILE = os.environ.get("SUPPORT_KEY_FILE", "/data/keys/support.key")
+KEY_FILE = os.environ.get("KEY_FILE", "/data/keys/sim-advisor.key")
+SUPPORT_KEY_FILE = os.environ.get("SUPPORT_KEY_FILE",
+                                  "/data/keys/sim-support.key")
 PACE = float(os.environ.get("PACE", "0.35"))
 
-app = FastAPI(title="Tenant Ledger E2E Simulator", version="1.0.0")
+app = FastAPI(title="Tenant Ledger v2 E2E Simulator", version="1.0.0")
 
 
 def _load_keys() -> tuple[dict, dict]:
@@ -31,11 +32,14 @@ def _load_keys() -> tuple[dict, dict]:
     return advisor, support
 
 
-def _flow(advisor: dict, support: dict):
-    """Build the step list: (name, request-view, callable).
+def _json(response):
+    try:
+        return response.json()
+    except ValueError:
+        return {"raw": response.text[:200]}
 
-    Each callable gets the httpx client and returns (ok, status, response).
-    """
+
+def _flow(advisor: dict, support: dict):
     stamp = int(time.time())
     ref_a = f"sim-{stamp}"
     ref_b = f"sim-b-{stamp}"
@@ -55,6 +59,17 @@ def _flow(advisor: dict, support: dict):
             return response.status_code, _json(response)
         return run
 
+    def reverse_call(advisor):
+        def run(client):
+            journals = client.get(f"/v1/clients/{ref_a}/journals",
+                                  headers=advisor).json()["journals"]
+            deposit_id = journals[-1]["id"]
+            response = client.post(f"/v1/journals/{deposit_id}/reverse",
+                                   headers=advisor,
+                                   json={"memo": "simulator correction"})
+            return response.status_code, _json(response)
+        return run
+
     steps = [
         ("health",
          {"method": "GET", "path": "/health"},
@@ -69,86 +84,56 @@ def _flow(advisor: dict, support: dict):
           "body": {"rows": [import_rows[0]]}},
          call("POST", "/v1/imports", advisor, {"rows": [import_rows[0]]}),
          lambda s, p: s == 200 and p["duplicates"] == 1),
-        ("transfer — two legs, atomic",
+        ("transfer — two legs, one journal",
          {"method": "POST", "path": "/v1/transfers",
           "body": {"from_ref": ref_a, "to_ref": ref_b, "amount": 25,
                    "currency": "USD", "occurred_on": today}},
          call("POST", "/v1/transfers", advisor, {
              "from_ref": ref_a, "to_ref": ref_b, "amount": 25,
              "currency": "USD", "occurred_on": today}),
-         lambda s, p: s == 200 and p["status"] == "created"),
+         lambda s, p: s == 200 and p["from_balance_cents"] == 7525),
         ("balance — as of today",
          {"method": "GET", "path": f"/v1/clients/{ref_a}/balance"},
          call("GET", f"/v1/clients/{ref_a}/balance", advisor),
          lambda s, p: s == 200 and p["balances"] == [
-             {"currency": "USD", "amount_cents": 7525}]),
+             {"currency": "USD", "balance_cents": 7525, "held_cents": 0,
+              "available_cents": 7525}]),
         ("summary — monthly buckets",
          {"method": "GET",
           "path": f"/v1/clients/{ref_a}/summary?from={today}&to={today}"},
-         _summary_call(advisor, ref_a, today),
+         call("GET", f"/v1/clients/{ref_a}/summary", advisor,
+              {"from": today, "to": today}),
          lambda s, p: s == 200 and any(
              row["net_cents"] == 7525 for row in p["rows"])),
         ("support — minimal client view",
          {"method": "GET", "path": f"/v1/clients/{ref_a}"},
          call("GET", f"/v1/clients/{ref_a}", support),
-         lambda s, p: s == 200 and set(p) == {"ref", "created_at", "balances"}),
+         lambda s, p: s == 200 and set(p) == {"ref", "created_at",
+                                              "balances"}),
         ("support — write forbidden (403)",
          {"method": "POST", "path": "/v1/imports", "body": {"rows": []}},
          call("POST", "/v1/imports", support, {"rows": []}),
          lambda s, p: s == 403),
-        ("reverse — compensating entry",
-         {"method": "POST", "path": f"/v1/entries/<deposit id>/reverse"},
-         _reverse_call(advisor, ref_a),
-         lambda s, p: s == 200 and p["amount_cents"] == -10025),
+        ("reverse — compensating journal",
+         {"method": "POST", "path": "/v1/journals/<deposit>/reverse"},
+         reverse_call(advisor),
+         lambda s, p: s == 200 and p["type"] == "reversal"),
         ("audit — firm-scoped trail",
          {"method": "GET", "path": "/v1/audit?limit=3"},
          call("GET", "/v1/audit?limit=3", advisor),
          lambda s, p: s == 200 and [e["action"] for e in p["events"]] == [
-             "entry.reverse", "transfer", "import"]),
-        ("export — CSV history",
-         {"method": "GET", "path": f"/v1/clients/{ref_a}/export"},
-         _export_call(advisor, ref_a),
-         lambda s, p: s == 200 and p["lines"] == 4),
+             "journal.reverse", "transfer", "import"]),
+        ("verification — hash chain + trial balance",
+         {"method": "GET", "path": "/v1/verification"},
+         call("GET", "/v1/verification", advisor),
+         lambda s, p: s == 200 and p["intact"] is True
+         and p["trial_balance_minor"] == 0),
     ]
     return steps, ref_a
 
 
-def _summary_call(advisor, ref_a, today):
-    def run(client):
-        response = client.get(f"/v1/clients/{ref_a}/summary",
-                              headers=advisor,
-                              params={"from": today, "to": today})
-        return response.status_code, _json(response)
-    return run
-
-
-def _reverse_call(advisor, ref_a):
-    def run(client):
-        entries = client.get(f"/v1/clients/{ref_a}/entries",
-                             headers=advisor).json()["entries"]
-        deposit_id = entries[-1]["id"]
-        response = client.post(f"/v1/entries/{deposit_id}/reverse",
-                               headers=advisor,
-                               json={"memo": "simulator correction"})
-        return response.status_code, _json(response)
-    return run
-
-
-def _export_call(advisor, ref_a):
-    def run(client):
-        response = client.get(f"/v1/clients/{ref_a}/export", headers=advisor)
-        lines = response.text.strip().splitlines()
-        return response.status_code, {"content_type": response.headers.get(
-            "content-type", ""), "lines": len(lines),
-            "preview": lines[:2]}
-    return run
-
-
-def _json(response):
-    try:
-        return response.json()
-    except ValueError:
-        return {"raw": response.text[:200]}
+def _event(payload: dict) -> str:
+    return f"data: {json.dumps(payload)}\n\n"
 
 
 @app.get("/")
@@ -173,7 +158,7 @@ def run_stream():
                 try:
                     status, payload = runner(client)
                     ok = checker(status, payload)
-                except Exception as exc:  # a simulator must never die mid-stream
+                except Exception as exc:  # a simulator must not die mid-stream
                     ok, status, payload = False, 0, {"error": str(exc)}
                 duration_ms = round((time.monotonic() - step_started) * 1000, 1)
                 if ok:
@@ -191,7 +176,3 @@ def run_stream():
                       "client_ref": ref_a})
 
     return StreamingResponse(events(), media_type="text/event-stream")
-
-
-def _event(payload: dict) -> str:
-    return f"data: {json.dumps(payload)}\n\n"

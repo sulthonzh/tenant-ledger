@@ -1,4 +1,4 @@
-name: tenant-ledger-ops
+name: tenant-ledger-v2
 
 services:
   data-init:
@@ -9,8 +9,8 @@ services:
     restart: "no"
 
   ledger:
-    build: ./ledger
-    image: tenant-ledger/ledger:1.0.0
+    build: ..
+    image: tenant-ledger/v2:2.0.0
     environment:
       DATABASE_URL: sqlite:////data/tenant_ledger.db
     volumes:

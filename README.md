@@ -84,3 +84,11 @@ The ledger is the firm's book of client money: `custody:default` (asset),
   anchoring of the head hash.
 - Reversals of journals tied to active holds are not special-cased; capture
   or cancel the hold first.
+
+## Ops & monitoring
+
+[ops/](ops/) contains the full monitoring stack for this service: a
+synthetic E2E monitor that runs the whole flow every few minutes (including
+hash-chain verification), blackbox probes, Loki log shipping, Grafana
+dashboards, alert rules, and a browser-watchable E2E simulator. Run it with
+`ops/scripts/deploy.sh` — see [ops/README.md](ops/README.md).

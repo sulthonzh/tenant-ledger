@@ -1,12 +1,12 @@
-"""Synthetic monitor: exercises the full ledger flow on a schedule and
+"""Synthetic monitor: exercises the full v2 ledger flow on a schedule and
 exposes the outcome as Prometheus metrics.
 
-The flow mirrors the E2E driver of the tenant-ledger submission: import with
-one bad row (partial acceptance), idempotent resend, transfer, as-of balance,
-summary, support-role checks, reversal, audit, export. Each run uses fresh
-client references so assertions stay strong across runs. The synthetic firm
-is a separate tenant, so monitoring traffic never mixes with real firms and
-proves tenant isolation continuously.
+The flow mirrors the v2 API: import with one bad row (partial acceptance),
+idempotent resend, transfer, as-of balance, summary, support-role checks,
+reversal, audit, hash-chain verification. Each run uses fresh client
+references so assertions stay strong. The synthetic firm is a separate
+tenant, so monitoring traffic never mixes with real firms and every run
+re-proves tenant isolation.
 """
 import datetime as dt
 import logging
@@ -38,7 +38,8 @@ step_duration = Gauge("ledger_e2e_step_duration_seconds",
                       "last-run duration of each flow step", ["step"])
 
 STEPS = ("health", "import", "resend", "transfer", "balance", "summary",
-         "support_view", "support_forbidden", "reverse", "audit", "export")
+         "support_view", "support_forbidden", "reverse", "audit",
+         "verification")
 
 
 def _require(condition, context):
@@ -87,13 +88,16 @@ def run_flow(client: httpx.Client, advisor: dict, support: dict):
         body = client.post("/v1/transfers", headers=advisor, json={
             "from_ref": ref_a, "to_ref": ref_b, "amount": 25,
             "currency": "USD", "occurred_on": today}).json()
-        _require(body["status"] == "created", body)
+        _require(body["from_balance_cents"] == 7525
+                 and body["to_balance_cents"] == 3025, body)
 
     def balance():
         body = client.get(f"/v1/clients/{ref_a}/balance",
                           headers=advisor).json()
         _require(body["balances"] == [{"currency": "USD",
-                                       "amount_cents": 7525}], body)
+                                       "balance_cents": 7525,
+                                       "held_cents": 0,
+                                       "available_cents": 7525}], body)
 
     def summary():
         body = client.get(f"/v1/clients/{ref_a}/summary",
@@ -112,31 +116,33 @@ def run_flow(client: httpx.Client, advisor: dict, support: dict):
         _require(status == 403, status)
 
     def reverse():
-        entries = client.get(f"/v1/clients/{ref_a}/entries",
-                             headers=advisor).json()["entries"]
-        deposit_id = entries[-1]["id"]
-        body = client.post(f"/v1/entries/{deposit_id}/reverse",
+        journals = client.get(f"/v1/clients/{ref_a}/journals",
+                              headers=advisor).json()["journals"]
+        deposit_id = journals[-1]["id"]
+        body = client.post(f"/v1/journals/{deposit_id}/reverse",
                            json={"memo": "synthetic correction"},
                            headers=advisor).json()
-        _require(body["reversal_of"] == deposit_id
-                 and body["amount_cents"] == -10025, body)
+        _require(body["type"] == "reversal"
+                 and body["reversal_of"] == deposit_id, body)
 
     def audit():
         actions = [event["action"] for event in client.get(
             "/v1/audit", params={"limit": 3},
             headers=advisor).json()["events"]]
-        _require(actions == ["entry.reverse", "transfer", "import"], actions)
+        _require(actions == ["journal.reverse", "transfer", "import"],
+                 actions)
 
-    def export():
-        lines = client.get(f"/v1/clients/{ref_a}/export",
-                           headers=advisor).text.strip().splitlines()
-        _require(len(lines) == 4 and lines[0].startswith("id,"), lines[:1])
+    def verification():
+        report = client.get("/v1/verification", headers=advisor).json()
+        _require(report["intact"] is True
+                 and report["trial_balance_minor"] == 0
+                 and report["journals"] >= 4, report)
 
     flow = [("health", health), ("import", import_rows), ("resend", resend),
             ("transfer", transfer), ("balance", balance), ("summary", summary),
             ("support_view", support_view),
             ("support_forbidden", support_forbidden), ("reverse", reverse),
-            ("audit", audit), ("export", export)]
+            ("audit", audit), ("verification", verification)]
     for name, fn in flow:
         step(name, fn)
         if not results[-1][1]:
