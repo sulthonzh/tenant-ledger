@@ -123,10 +123,17 @@
     border-radius: 4px; }
   .stepscol::-webkit-scrollbar-track { background: transparent; }
   ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
-  .step { border: 1px solid var(--border); background: var(--card);
-          border-radius: var(--radius); overflow: hidden; position: relative;
-          transition: border-color .2s; }
-  .step:hover { border-color: var(--border-strong); }
+  /* step card: grid-rows animation for flicker-free entrance */
+  .step { display: grid; grid-template-rows: 1fr;
+          transition: grid-template-rows 0.3s cubic-bezier(0.2,0.8,0.3,1);
+          position: relative; }
+  .step.entering { grid-template-rows: 0fr; opacity: 0;
+                   transform: translateY(-8px) scale(0.985); }
+  .step-body { overflow: hidden; min-height: 0;
+               border: 1px solid var(--border); background: var(--card);
+               border-radius: var(--radius); position: relative;
+               transition: border-color .2s; }
+  .step:hover .step-body { border-color: var(--border-strong); }
   .step:not(:last-child)::after { content: ""; position: absolute;
     left: 11px; bottom: -6px; width: 2px; height: 7px;
     background: var(--border); }
@@ -692,6 +699,7 @@ function addStep(event) {
   const li = document.createElement("li");
   li.className = "step running entering";
   li.innerHTML =
+    '<div class="step-body">' +
     '<div class="step-head">' +
     '<div class="step-line1">' +
     '<span class="dot"></span>' +
@@ -707,48 +715,25 @@ function addStep(event) {
     "</div>" +
     "</div>" +
     '<details><summary>request</summary><pre>' + pretty(event.request) +
-    "</pre></details>";
+    "</pre></details>" +
+    "</div>";
 
-  if (REDUCED) {
-    stepsEl.prepend(li);
-  } else {
-    // smooth entrance: collapse in, then expand to natural height
-    li.style.height = "0px";
-    li.style.overflow = "hidden";
-    li.style.opacity = "0";
-    li.style.transform = "translateY(-10px) scale(0.98)";
-    li.style.marginBottom = "0px";
-    li.style.borderWidth = "0px";
-    li.style.transition = "height 0.28s cubic-bezier(0.2,0.8,0.3,1)," +
-      " opacity 0.22s ease-out, transform 0.28s cubic-bezier(0.2,0.8,0.3,1)," +
-      " margin-bottom 0.28s cubic-bezier(0.2,0.8,0.3,1)," +
-      " border-width 0.28s cubic-bezier(0.2,0.8,0.3,1)";
-    stepsEl.prepend(li);
+  stepsEl.prepend(li);
 
-    const naturalHeight = li.scrollHeight;
-    const naturalMargin = 5;
-    const naturalBorder = 1;
-
+  // grid-rows animation: the browser computes the correct height natively
+  // — no JavaScript measurement, no flicker from content changes
+  if (!REDUCED) {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        li.style.height = naturalHeight + "px";
-        li.style.opacity = "1";
-        li.style.transform = "translateY(0) scale(1)";
-        li.style.marginBottom = naturalMargin + "px";
-        li.style.borderWidth = naturalBorder + "px";
+        li.classList.remove("entering");
       });
     });
-
+    // clean up the transition after the animation completes
     setTimeout(() => {
-      li.style.height = "";
-      li.style.overflow = "";
-      li.style.opacity = "";
-      li.style.transform = "";
-      li.style.marginBottom = "";
-      li.style.borderWidth = "";
-      li.style.transition = "";
-      li.classList.remove("entering");
-    }, 320);
+      li.style.transition = "none";
+    }, 350);
+  } else {
+    li.classList.remove("entering");
   }
   rows.set(event.id, li);
 }
@@ -757,8 +742,9 @@ function finishStep(event) {
   const li = rows.get(event.id);
   if (!li) return;
   li.className = "step " + (event.ok ? "ok" : "fail");
-  const line1 = li.querySelector(".step-line1");
-  const line2 = li.querySelector(".step-line2");
+  const body = li.querySelector(".step-body");
+  const line1 = body.querySelector(".step-line1");
+  const line2 = body.querySelector(".step-line2");
   line1.querySelector(".dur").textContent = (event.duration_ms || 0) + " ms";
   const status = line1.querySelector(".status");
   status.className = "status " + (event.ok ? "ok" : "fail");
@@ -773,21 +759,21 @@ function finishStep(event) {
 
   // subtle completion pulse: the card briefly flashes its result color
   if (!REDUCED) {
-    li.style.transition = "box-shadow 0.15s ease-out, transform 0.15s ease-out";
-    li.style.boxShadow = "0 0 12px " + (event.ok
+    body.style.transition = "box-shadow 0.15s ease-out, transform 0.15s ease-out";
+    body.style.boxShadow = "0 0 12px " + (event.ok
       ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.3)");
-    li.style.transform = "scale(1.008)";
+    body.style.transform = "scale(1.008)";
     setTimeout(() => {
-      li.style.boxShadow = "";
-      li.style.transform = "";
-      setTimeout(() => { li.style.transition = ""; }, 180);
+      body.style.boxShadow = "";
+      body.style.transform = "";
+      setTimeout(() => { body.style.transition = ""; }, 180);
     }, 200);
   }
 
   const response = document.createElement("details");
   response.innerHTML =
     '<summary>response</summary><pre>' + pretty(event.response) + "</pre>";
-  li.appendChild(response);
+  body.appendChild(response);
   if (!event.ok) response.open = true;
 }
 
