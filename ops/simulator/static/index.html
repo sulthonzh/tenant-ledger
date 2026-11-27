@@ -117,7 +117,7 @@
              letter-spacing: 0.11em; text-transform: uppercase;
              margin: 0 0 6px 4px; display: flex; justify-content: space-between; }
   .stepscol { max-height: calc(100vh - 96px); overflow-y: auto;
-              padding-right: 5px; }
+              padding-right: 5px; scrollbar-gutter: stable; }
   .stepscol::-webkit-scrollbar { width: 7px; }
   .stepscol::-webkit-scrollbar-thumb { background: var(--border-strong);
     border-radius: 4px; }
@@ -144,7 +144,8 @@
          background: color-mix(in srgb, var(--primary) 12%, transparent);
          border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
          padding: 0 6px; border-radius: 5px; }
-  .name { font-size: 0.74rem; white-space: nowrap; }
+  .name { font-size: 0.74rem; white-space: nowrap; min-width: 0;
+          overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
   .result { font: 600 0.62rem var(--mono); color: var(--ok);
             background: color-mix(in srgb, var(--ok) 9%, transparent);
             border: 1px solid color-mix(in srgb, var(--ok) 28%, transparent);
@@ -378,19 +379,29 @@ function bumpTable(table, delta) {
   node.textContent = String(Math.max(0,
     parseInt(node.textContent || "0", 10) + delta));
 }
+const pulseTimers = {};
 function pulse(nodeId, mode, ms) {
   const node = nodeEls[nodeId] || tableEls[nodeId];
   if (!node) return;
   const cls = "pulse" + (mode ? "-" + mode : "");
+  const prior = pulseTimers[nodeId];
+  if (prior) { clearTimeout(prior.timer); node.classList.remove(prior.cls); }
   node.classList.add(cls);
-  setTimeout(() => node.classList.remove(cls), ms || 1000);
+  pulseTimers[nodeId] = { cls,
+    timer: setTimeout(() => { node.classList.remove(cls);
+      delete pulseTimers[nodeId]; }, ms || 1000) };
 }
+const pathTimers = {};
 function lightPath(pathId, mode, ms) {
   const path = pathEls[pathId];
   if (!path) return;
   const cls = "lit" + (mode ? "-" + mode : "");
+  const prior = pathTimers[pathId];
+  if (prior) { clearTimeout(prior.timer); path.classList.remove(prior.cls); }
   path.classList.add(cls);
-  setTimeout(() => path.classList.remove(cls), ms || 1000);
+  pathTimers[pathId] = { cls,
+    timer: setTimeout(() => { path.classList.remove(cls);
+      delete pathTimers[pathId]; }, ms || 1000) };
 }
 
 /* ---------- progress bar ---------- */
@@ -416,10 +427,10 @@ function movePacket(pathId, label, kind, reverse) {
     const total = path.getTotalLength();
     const g = el("g", {}, packetLayer);
     const width = Math.max(40, label.length * 6.6 + 12);
-    el("rect", { x: 0, y: -10, width: width, height: 19,
+    el("rect", { x: -width / 2, y: -10, width: width, height: 19,
       rx: 9, fill: "#0d1520", stroke: COLORS[kind] || COLORS.req,
       "stroke-width": 1.3 }, g);
-    const text = el("text", { x: width / 2, y: 3, "text-anchor": "middle",
+    const text = el("text", { x: 0, y: 3, "text-anchor": "middle",
       fill: COLORS[kind] || COLORS.req,
       style: "font:600 9.5px var(--mono)" }, g);
     text.textContent = label;
@@ -683,7 +694,8 @@ function addStep(event) {
     '<span class="name">' + event.name + "</span>" +
     '<span class="req">' + event.request.method + " " +
     event.request.path + "</span>" +
-    '<span class="result" style="display:none"></span>' +
+    '<span class="result" style="visibility:hidden">—</span>' +
+    '<span class="status" style="visibility:hidden">···</span>' +
     '<span class="dur">…</span></div>' +
     '<details><summary>request</summary><pre>' + pretty(event.request) +
     "</pre></details>";
@@ -696,14 +708,14 @@ function finishStep(event) {
   if (!li) return;
   li.className = "step " + (event.ok ? "ok" : "fail");
   li.querySelector(".dur").textContent = (event.duration_ms || 0) + " ms";
-  const head = li.querySelector(".step-head");
-  const status = document.createElement("span");
+  const status = li.querySelector(".status");
   status.className = "status " + (event.ok ? "ok" : "fail");
   status.textContent = "HTTP " + event.status;
-  head.insertBefore(status, head.lastElementChild);
+  status.style.visibility = "";
   const chip = li.querySelector(".result");
   const text = resultChip(event.id, event.response);
-  if (text) { chip.textContent = text; chip.style.display = ""; }
+  if (text) { chip.textContent = text; }
+  chip.style.visibility = "";
   const seg = progressSegs[event.id];
   if (seg) seg.className = event.ok ? "ok" : "fail";
   const response = document.createElement("details");
@@ -751,7 +763,7 @@ runBtn.addEventListener("click", () => {
   STEP_ORDER.forEach(id => { progressSegs[id].className = ""; });
   ["journal", "posting", "account", "hold"].forEach(
     t => { tableCounts[t].textContent = "0"; });
-  setChip("k-run", "RUNNING"); setChip("k-run-box", "");
+  setChip("k-run", "RUNNING");
   document.getElementById("k-run-box").className = "kpi live";
   setChip("k-journals", "0"); setChip("k-legs", "0");
   setChip("k-held", "0.00"); setChip("k-usd", "—");
