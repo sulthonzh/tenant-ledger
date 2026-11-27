@@ -687,7 +687,7 @@ function addStep(event) {
   const seg = progressSegs[event.id];
   if (seg) { seg.className = "active"; }
   const li = document.createElement("li");
-  li.className = "step running";
+  li.className = "step running entering";
   li.innerHTML =
     '<div class="step-head"><span class="dot"></span>' +
     '<span class="sid">' + event.id + "</span>" +
@@ -699,7 +699,48 @@ function addStep(event) {
     '<span class="dur">…</span></div>' +
     '<details><summary>request</summary><pre>' + pretty(event.request) +
     "</pre></details>";
-  stepsEl.prepend(li);
+
+  if (REDUCED) {
+    stepsEl.prepend(li);
+  } else {
+    // smooth entrance: collapse in, then expand to natural height
+    li.style.height = "0px";
+    li.style.overflow = "hidden";
+    li.style.opacity = "0";
+    li.style.transform = "translateY(-10px) scale(0.98)";
+    li.style.marginBottom = "0px";
+    li.style.borderWidth = "0px";
+    li.style.transition = "height 0.28s cubic-bezier(0.2,0.8,0.3,1)," +
+      " opacity 0.22s ease-out, transform 0.28s cubic-bezier(0.2,0.8,0.3,1)," +
+      " margin-bottom 0.28s cubic-bezier(0.2,0.8,0.3,1)," +
+      " border-width 0.28s cubic-bezier(0.2,0.8,0.3,1)";
+    stepsEl.prepend(li);
+
+    const naturalHeight = li.scrollHeight;
+    const naturalMargin = 5;
+    const naturalBorder = 1;
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        li.style.height = naturalHeight + "px";
+        li.style.opacity = "1";
+        li.style.transform = "translateY(0) scale(1)";
+        li.style.marginBottom = naturalMargin + "px";
+        li.style.borderWidth = naturalBorder + "px";
+      });
+    });
+
+    setTimeout(() => {
+      li.style.height = "";
+      li.style.overflow = "";
+      li.style.opacity = "";
+      li.style.transform = "";
+      li.style.marginBottom = "";
+      li.style.borderWidth = "";
+      li.style.transition = "";
+      li.classList.remove("entering");
+    }, 320);
+  }
   rows.set(event.id, li);
 }
 
@@ -718,6 +759,20 @@ function finishStep(event) {
   chip.style.visibility = "";
   const seg = progressSegs[event.id];
   if (seg) seg.className = event.ok ? "ok" : "fail";
+
+  // subtle completion pulse: the card briefly flashes its result color
+  if (!REDUCED) {
+    li.style.transition = "box-shadow 0.15s ease-out, transform 0.15s ease-out";
+    li.style.boxShadow = "0 0 12px " + (event.ok
+      ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.3)");
+    li.style.transform = "scale(1.008)";
+    setTimeout(() => {
+      li.style.boxShadow = "";
+      li.style.transform = "";
+      setTimeout(() => { li.style.transition = ""; }, 180);
+    }, 200);
+  }
+
   const response = document.createElement("details");
   response.innerHTML =
     '<summary>response</summary><pre>' + pretty(event.response) + "</pre>";
