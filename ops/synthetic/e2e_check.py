@@ -38,7 +38,7 @@ step_duration = Gauge("ledger_e2e_step_duration_seconds",
                       "last-run duration of each flow step", ["step"])
 
 STEPS = ("health", "import", "resend", "transfer", "balance", "summary",
-         "support_view", "support_forbidden", "reverse", "audit",
+         "fx", "support_view", "support_forbidden", "reverse", "audit",
          "verification")
 
 
@@ -106,6 +106,15 @@ def run_flow(client: httpx.Client, advisor: dict, support: dict):
         nets = {row["month"]: row["net_cents"] for row in body["rows"]}
         _require(nets.get(dt.date.today().strftime("%Y-%m")) == 7525, nets)
 
+    def fx():
+        body = client.post("/v1/fx-journals", headers=advisor, json={
+            "client_ref": ref_a, "sell_currency": "USD", "sell_amount": 25,
+            "buy_currency": "EUR", "rate": 0.9,
+            "occurred_on": today}).json()
+        _require(body["buy_amount_minor"] == 2250
+                 and body["sell_balance_minor"] == 5025
+                 and body["buy_balance_minor"] == 2250, body)
+
     def support_view():
         body = client.get(f"/v1/clients/{ref_a}", headers=support).json()
         _require(set(body) == {"ref", "created_at", "balances"}, body)
@@ -129,18 +138,18 @@ def run_flow(client: httpx.Client, advisor: dict, support: dict):
         actions = [event["action"] for event in client.get(
             "/v1/audit", params={"limit": 3},
             headers=advisor).json()["events"]]
-        _require(actions == ["journal.reverse", "transfer", "import"],
-                 actions)
+        _require(actions == ["journal.reverse", "fx", "transfer"], actions)
 
     def verification():
         report = client.get("/v1/verification", headers=advisor).json()
         _require(report["intact"] is True
-                 and report["trial_balance_minor"] == 0
-                 and report["journals"] >= 4, report)
+                 and all(value == 0
+                         for value in report["trial_balances"].values())
+                 and report["journals"] >= 6, report)
 
     flow = [("health", health), ("import", import_rows), ("resend", resend),
             ("transfer", transfer), ("balance", balance), ("summary", summary),
-            ("support_view", support_view),
+            ("fx", fx), ("support_view", support_view),
             ("support_forbidden", support_forbidden), ("reverse", reverse),
             ("audit", audit), ("verification", verification)]
     for name, fn in flow:

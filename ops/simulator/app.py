@@ -105,6 +105,16 @@ def _flow(advisor: dict, support: dict):
               {"from": today, "to": today}),
          lambda s, p: s == 200 and any(
              row["net_cents"] == 7525 for row in p["rows"])),
+        ("fx — cross-currency exchange",
+         {"method": "POST", "path": "/v1/fx-journals",
+          "body": {"client_ref": ref_a, "sell_currency": "USD",
+                   "sell_amount": 25, "buy_currency": "EUR", "rate": 0.9,
+                   "occurred_on": today}},
+         call("POST", "/v1/fx-journals", advisor, {
+             "client_ref": ref_a, "sell_currency": "USD", "sell_amount": 25,
+             "buy_currency": "EUR", "rate": 0.9, "occurred_on": today}),
+         lambda s, p: s == 200 and p["buy_amount_minor"] == 2250
+         and p["sell_balance_minor"] == 5025),
         ("support — minimal client view",
          {"method": "GET", "path": f"/v1/clients/{ref_a}"},
          call("GET", f"/v1/clients/{ref_a}", support),
@@ -122,12 +132,12 @@ def _flow(advisor: dict, support: dict):
          {"method": "GET", "path": "/v1/audit?limit=3"},
          call("GET", "/v1/audit?limit=3", advisor),
          lambda s, p: s == 200 and [e["action"] for e in p["events"]] == [
-             "journal.reverse", "transfer", "import"]),
+             "journal.reverse", "fx", "transfer"]),
         ("verification — hash chain + trial balance",
          {"method": "GET", "path": "/v1/verification"},
          call("GET", "/v1/verification", advisor),
          lambda s, p: s == 200 and p["intact"] is True
-         and p["trial_balance_minor"] == 0),
+         and all(v == 0 for v in p["trial_balances"].values())),
     ]
     return steps, ref_a
 

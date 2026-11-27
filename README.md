@@ -5,7 +5,10 @@ balanced journal (debits = credits) over a chart of accounts, entries are
 hash-chained per firm (tamper-evident), the trial balance is provably zero,
 and funds can be reserved with holds. Evolution of
 [tenant-ledger](https://github.com/sulthonzh/tenant-ledger) — same domain,
-same API shape, much stronger core. See [docs/DESIGN.md](docs/DESIGN.md).
+same API shape, much stronger core. See
+[docs/DESIGN.md](docs/DESIGN.md) and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (mermaid overview, C4 model,
+sequence diagrams, ER).
 
 **Guarantees**
 - **Double-entry, enforced by the database** — a trigger rejects any journal whose legs don't balance to zero (and any leg beyond the journal's expected count); the service cannot create an unbalanced entry even by bug.
@@ -60,6 +63,7 @@ The ledger is the firm's book of client money: `custody:default` (asset),
 | POST | /v1/journals | advisor | single movement (deposit/withdrawal/fee) |
 | POST | /v1/journals/{id}/reverse | advisor | reversal journal |
 | POST | /v1/transfers | advisor | one journal: debit sender, credit receiver |
+| POST | /v1/fx-journals | advisor | cross-currency exchange (linked journal pair, firm FX equity) |
 | POST | /v1/holds | advisor | reserve funds |
 | POST | /v1/holds/{id}/capture | advisor | book the reserved withdrawal |
 | POST | /v1/holds/{id}/cancel | advisor | release the reservation |
