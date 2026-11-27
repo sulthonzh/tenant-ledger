@@ -123,9 +123,10 @@ def list_clients(db: Session, firm_id: str, before_id: int | None,
     clients = []
     for account in accounts:
         balance = db.execute(
-            select(func.sum(_balance_expr())).join(
-                models.Posting,
-                models.Posting.account_id == models.Account.id)
+            select(func.sum(_balance_expr()))
+            .select_from(models.Account)
+            .join(models.Posting,
+                  models.Posting.account_id == models.Account.id)
             .where(models.Posting.account_id == account.id)
         ).scalar() or 0
         journal_count = db.execute(
@@ -228,10 +229,13 @@ def journal_with_legs(db: Session, journal: models.Journal) -> dict:
 
 def get_client_account(db: Session, firm_id: str,
                        ref: str) -> models.Account | None:
+    """The client's existence check: any account row for this client (the
+    client may hold books in several currencies)."""
     return db.execute(
         select(models.Account).where(
             models.Account.firm_id == firm_id,
-            models.Account.code == f"client:{ref}")
+            models.Account.kind == "client",
+            models.Account.ref == ref).limit(1)
     ).scalar_one_or_none()
 
 
@@ -244,5 +248,6 @@ def _journal_dict(journal: models.Journal, legs: list[dict]) -> dict:
             "source": journal.source, "expected_legs": journal.expected_legs,
             "entry_hash": journal.entry_hash, "prev_hash": journal.prev_hash,
             "reversal_of": journal.reversal_of, "hold_id": journal.hold_id,
+            "fx_pair": journal.fx_pair, "fx_rate": journal.fx_rate,
             "created_at": journal.created_at, "created_by": journal.created_by,
             "legs": legs}

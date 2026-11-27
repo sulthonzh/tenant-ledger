@@ -14,7 +14,7 @@ from . import models
 from .accounts import client_account
 from .errors import bad_request, conflict, not_found
 from .journals import create_movement_legs, create_journal
-from .queries import client_balance, held_cents
+from .queries import client_balance, get_client_account, held_cents
 
 import logging
 
@@ -22,12 +22,7 @@ logger = logging.getLogger(__name__)
 
 
 def _get_client(db: Session, firm_id: str, ref: str) -> None:
-    account = db.execute(
-        select(models.Account).where(
-            models.Account.firm_id == firm_id,
-            models.Account.code == f"client:{ref}")
-    ).scalar_one_or_none()
-    if account is None:
+    if get_client_account(db, firm_id, ref) is None:
         raise not_found(f"client '{ref}' not found")
 
 

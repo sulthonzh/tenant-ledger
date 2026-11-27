@@ -66,6 +66,23 @@ def parse_occurred_on(value) -> dt.date | None:
         return None
 
 
+def parse_rate(value):
+    """An FX rate: positive finite Decimal with at most 8 decimal places,
+    returned as its exact string form (rates are stored as text)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str,
+                                                         Decimal)):
+        return None
+    try:
+        dec = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    if not dec.is_finite() or dec <= 0:
+        return None
+    if -dec.as_tuple().exponent > 8:
+        return None
+    return format(dec.normalize(), "f")
+
+
 def dedupe_hash(firm_id: str, idempotency_key: str | None, client_ref: str,
                 jtype: str, amount: int, currency: str, occurred_on: str,
                 external_id: str | None) -> str:

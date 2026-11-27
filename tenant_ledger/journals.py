@@ -9,13 +9,15 @@ chain cannot fork.
 import datetime as dt
 import hashlib
 import logging
+import uuid as uuid_module
 
 from sqlalchemy import case, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import config, models
-from .accounts import client_account, custody_account, fees_account
+from .accounts import (client_account, custody_account, fees_account,
+                       fx_equity_account)
 from .audit import record
 from .errors import bad_request, not_found
 
@@ -53,6 +55,52 @@ def create_transfer_legs(db: Session, firm_id: str, from_ref: str, to_ref: str,
              amount)]
 
 
+def create_fx_pair(db: Session, *, firm_id: str, actor: str, client_ref: str,
+                   sell_currency: str, sell_minor: int,
+                   buy_currency: str, buy_minor: int, rate: str,
+                   occurred_on: str, dedupe_basis: str,
+                   memo: str | None = None) -> tuple[models.Journal,
+                                                     models.Journal] | None:
+    """A cross-currency exchange for one client: two linked journals sharing
+    an fx_pair. The sell journal converts the client's sell-currency
+    liability into the firm's FX position; the buy journal converts the
+    firm's buy-currency position into a client liability. Custody is never
+    touched — the cash does not move, only whose books it sits on. A
+    negative equity balance is the firm's live exposure in that currency.
+    Returns None when the identity already exists."""
+    pair = uuid_module.uuid4().hex
+    sell_journal = create_journal(
+        db, firm_id=firm_id, actor=actor, jtype="fx_sell",
+        client_ref=client_ref, currency=sell_currency,
+        occurred_on=occurred_on, source="fx",
+        legs=[(client_account(db, firm_id, client_ref, sell_currency),
+               "debit", sell_minor),
+              (fx_equity_account(db, firm_id, sell_currency), "credit",
+               sell_minor)],
+        dedupe_hash=hashlib.sha256(
+            f"{dedupe_basis}|sell".encode()).hexdigest(),
+        memo=memo, fx_pair=pair, fx_rate=rate)
+    if sell_journal is None:
+        return None
+    buy_journal = create_journal(
+        db, firm_id=firm_id, actor=actor, jtype="fx_buy",
+        client_ref=client_ref, currency=buy_currency,
+        occurred_on=occurred_on, source="fx",
+        legs=[(fx_equity_account(db, firm_id, buy_currency), "debit",
+               buy_minor),
+              (client_account(db, firm_id, client_ref, buy_currency),
+               "credit", buy_minor)],
+        dedupe_hash=hashlib.sha256(
+            f"{dedupe_basis}|buy".encode()).hexdigest(),
+        memo=memo, fx_pair=pair, fx_rate=rate)
+    if buy_journal is None:
+        return None
+    logger.info("fx firm=%s pair=%s client=%s %d %s -> %d %s @%s",
+                firm_id, pair, client_ref, sell_minor, sell_currency,
+                buy_minor, buy_currency, rate)
+    return sell_journal, buy_journal
+
+
 def chain_head(db: Session, firm_id: str) -> str:
     row = db.execute(
         select(models.Journal.entry_hash)
@@ -62,11 +110,12 @@ def chain_head(db: Session, firm_id: str) -> str:
 
 
 def _canonical(firm_id, jtype, client_ref, currency, occurred_on, memo, source,
-               reversal_of, hold_id, external_id,
+               reversal_of, hold_id, external_id, fx_pair, fx_rate,
                legs: list[tuple[str, str, int]]) -> str:
     parts = [firm_id, jtype, client_ref or "", currency, occurred_on,
              memo or "", source, str(reversal_of or ""),
-             str(hold_id or ""), external_id or ""]
+             str(hold_id or ""), external_id or "", fx_pair or "",
+             fx_rate or ""]
     legs_part = ";".join(
         f"{code}:{direction}:{amount}"
         for code, direction, amount in sorted(legs))
@@ -83,14 +132,16 @@ def create_journal(db: Session, *, firm_id: str, actor: str, jtype: str,
                    memo: str | None = None, external_id: str | None = None,
                    idempotency_key: str | None = None,
                    reversal_of: int | None = None,
-                   hold_id: int | None = None) -> models.Journal | None:
+                   hold_id: int | None = None,
+                   fx_pair: str | None = None,
+                   fx_rate: str | None = None) -> models.Journal | None:
     """Insert a sealed, balanced journal. Returns None when a journal with
     the same identity (dedupe hash) already exists — the UNIQUE constraint
     is the arbiter."""
     prev = chain_head(db, firm_id)
     canonical = _canonical(
         firm_id, jtype, client_ref, currency, occurred_on, memo, source,
-        reversal_of, hold_id, external_id,
+        reversal_of, hold_id, external_id, fx_pair, fx_rate,
         [(account.code, direction, amount) for account, direction, amount
          in legs])
     journal = models.Journal(
@@ -99,7 +150,8 @@ def create_journal(db: Session, *, firm_id: str, actor: str, jtype: str,
         external_id=external_id, idempotency_key=idempotency_key,
         source=source, dedupe_hash=dedupe_hash, expected_legs=len(legs),
         prev_hash=prev, entry_hash=_entry_hash(prev, canonical),
-        reversal_of=reversal_of, hold_id=hold_id, created_by=actor)
+        reversal_of=reversal_of, hold_id=hold_id, fx_pair=fx_pair,
+        fx_rate=fx_rate, created_by=actor)
     try:
         with db.begin_nested():
             db.add(journal)
@@ -181,7 +233,8 @@ def verify_chain(db: Session, firm_id: str) -> dict:
             journal.firm_id, journal.type, journal.client_ref,
             journal.currency, journal.occurred_on, journal.memo,
             journal.source, journal.reversal_of, journal.hold_id,
-            journal.external_id, leg_view))
+            journal.external_id, journal.fx_pair, journal.fx_rate,
+            leg_view))
         if recomputed != journal.entry_hash:
             reasons.append("hash_mismatch")
         if signed != 0:
@@ -193,14 +246,21 @@ def verify_chain(db: Session, firm_id: str) -> dict:
         prev = journal.entry_hash
         head = journal.entry_hash
 
-    trial = db.execute(
-        select(func.sum(
-            case((models.Posting.direction == "debit",
-                  models.Posting.amount),
-                 else_=-models.Posting.amount)))
+    trial_rows = db.execute(
+        select(models.Account.currency,
+               func.sum(case((models.Posting.direction == "debit",
+                              models.Posting.amount),
+                             else_=-models.Posting.amount)))
         .join(models.Account,
               models.Posting.account_id == models.Account.id)
-        .where(models.Account.firm_id == firm_id)).scalar() or 0
-    return {"intact": not failures and trial == 0,
+        .where(models.Account.firm_id == firm_id)
+        .group_by(models.Account.currency)).all()
+    trial_balances = {currency: int(total or 0) for currency, total
+                      in trial_rows}
+    trial_total = sum(trial_balances.values())
+    return {"intact": not failures and all(v == 0 for v
+                                            in trial_balances.values()),
             "journals": count, "chain_head": head,
-            "trial_balance_minor": int(trial), "failures": failures[:20]}
+            "trial_balance_minor": int(trial_total),
+            "trial_balances": trial_balances,
+            "failures": failures[:20]}

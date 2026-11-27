@@ -29,6 +29,8 @@ class JournalOut(BaseModel):
     prev_hash: str
     reversal_of: int | None = None
     hold_id: int | None = None
+    fx_pair: str | None = None
+    fx_rate: str | None = None
     created_at: str
     created_by: str
     legs: list[LegOut]
@@ -119,6 +121,29 @@ class TransferResponse(BaseModel):
     to_balance_cents: int
 
 
+class FxRequest(BaseModel):
+    client_ref: str
+    sell_currency: str
+    sell_amount: Any
+    buy_currency: str
+    rate: Any
+    occurred_on: str
+    memo: str | None = None
+
+
+class FxResponse(BaseModel):
+    fx_pair: str
+    rate: str
+    sell_journal_id: int
+    buy_journal_id: int
+    sell_currency: str
+    buy_currency: str
+    sell_amount_minor: int
+    buy_amount_minor: int
+    sell_balance_minor: int
+    buy_balance_minor: int
+
+
 class HoldRequest(BaseModel):
     client_ref: str
     amount: Any
@@ -158,6 +183,7 @@ class VerificationReport(BaseModel):
     journals: int
     chain_head: str
     trial_balance_minor: int
+    trial_balances: dict[str, int]
     failures: list[dict]
 
 

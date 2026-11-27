@@ -29,13 +29,15 @@ class ApiKey(Base):
 
 class Account(Base):
     """Chart-of-accounts entry: client liability accounts, the custody asset
-    account, and fee income accounts. One row per (firm, code, currency)."""
+    account, fee income, and the firm's FX equity position — one row per
+    (firm, code, currency), so every currency has its own books."""
     __tablename__ = "account"
-    __table_args__ = (UniqueConstraint("firm_id", "code", name="uq_account_code"),)
+    __table_args__ = (UniqueConstraint("firm_id", "code", "currency",
+                                       name="uq_account_code"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     firm_id: Mapped[str] = mapped_column(ForeignKey("firm.id"), nullable=False)
     kind: Mapped[str] = mapped_column(Text, nullable=False,
-                                      comment="client | custody | income")
+                                      comment="client | custody | income | equity")
     ref: Mapped[str | None] = mapped_column(Text)
     currency: Mapped[str] = mapped_column(Text, nullable=False)
     code: Mapped[str] = mapped_column(Text, nullable=False)
@@ -49,15 +51,17 @@ class Journal(Base):
     __table_args__ = (
         UniqueConstraint("firm_id", "dedupe_hash", name="uq_journal_dedupe"),
         CheckConstraint(
-            "type IN ('deposit','withdrawal','fee','transfer','reversal')",
+            "type IN ('deposit','withdrawal','fee','transfer',"
+            "'fx_sell','fx_buy','reversal')",
             name="ck_journal_type"),
         CheckConstraint(
-            "source IN ('import','api','transfer','reversal','hold')",
+            "source IN ('import','api','transfer','reversal','hold','fx')",
             name="ck_journal_source"),
         CheckConstraint("expected_legs >= 2", name="ck_journal_legs"),
         Index("ix_journal_firm_id", "firm_id", "id"),
         Index("ix_journal_reversal_of", "reversal_of"),
         Index("ix_journal_hold", "hold_id"),
+        Index("ix_journal_fx_pair", "fx_pair"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)
     firm_id: Mapped[str] = mapped_column(ForeignKey("firm.id"), nullable=False)
@@ -75,6 +79,8 @@ class Journal(Base):
     entry_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     reversal_of: Mapped[int | None] = mapped_column(ForeignKey("journal.id"))
     hold_id: Mapped[int | None] = mapped_column(ForeignKey("hold.id"))
+    fx_pair: Mapped[str | None] = mapped_column(Text)
+    fx_rate: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[str] = mapped_column(Text, nullable=False, default=_now)
     created_by: Mapped[str] = mapped_column(Text, nullable=False)
 
