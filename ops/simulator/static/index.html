@@ -3,132 +3,192 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%234ea1ff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2338bdf8'/%3E%3C/svg%3E">
 <title>Tenant Ledger v2 — E2E Flow Simulator</title>
 <style>
+  /* semantic tokens (shadcn-style) · dense dashboard scale */
   :root {
-    --bg: #0b0f14; --panel: #121822; --panel-2: #161e2a;
-    --ink: #e6edf3; --muted: #9aa7b4; --line: #233040;
-    --accent: #4ea1ff; --ok: #7ee787; --warn: #f0b848; --bad: #ff7b72;
-    --read: #9ecbff;
+    --background: #020617; --foreground: #f8fafc;
+    --card: #0e1223; --card-foreground: #f8fafc;
+    --muted: #1a1e2f; --muted-foreground: #94a3b8;
+    --border: #26304a; --border-strong: #334155;
+    --primary: #38bdf8; --primary-foreground: #020617;
+    --ok: #22c55e; --warn: #eab308; --destructive: #ef4444;
+    --read: #7dd3fc;
+    --radius: 7px;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 16px 60px; }
-  h1 { font-size: 1.25rem; margin: 0 0 4px; letter-spacing: -0.01em; }
-  h1 span { color: var(--accent); }
-  .sub { color: var(--muted); font-size: 0.84rem; margin: 0 0 12px;
-         max-width: 72ch; }
-  header { display: flex; flex-wrap: wrap; align-items: center;
-           justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-  #run { font: 600 0.95rem var(--mono); color: var(--bg);
-         background: var(--accent); border: none; border-radius: 8px;
-         padding: 10px 22px; cursor: pointer; }
-  #run:disabled { background: var(--line); color: var(--muted); cursor: wait; }
-  #verdict { border: 1px solid var(--line); border-radius: 10px;
-             padding: 11px 16px; margin-bottom: 14px; display: none;
-             font-family: var(--mono); font-size: 0.9rem; }
-  #verdict.show { display: block; }
-  #verdict.ok { border-color: rgba(126,231,135,.4);
-                background: rgba(126,231,135,.07); color: var(--ok); }
-  #verdict.fail { border-color: rgba(255,123,114,.4);
-                  background: rgba(255,123,114,.07); color: var(--bad); }
-  #verdict small { color: var(--muted); display: block; margin-top: 4px; }
+  body { margin: 0; background: var(--background); color: var(--foreground);
+         font: 14px/1.5 var(--sans); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 14px 14px 48px; }
 
-  /* two columns: the diagram floats (sticky) while the process descends */
-  .layout { display: grid; grid-template-columns: minmax(430px, 44%) 1fr;
-            gap: 16px; align-items: start; }
-  .diacol { position: sticky; top: 12px; }
-  #diagram { border: 1px solid var(--line); border-radius: 12px;
-             background: var(--panel); padding: 8px; }
+  header { display: flex; flex-wrap: wrap; align-items: center;
+           justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  h1 { font-size: 1.02rem; margin: 0; letter-spacing: -0.01em; }
+  h1 span { color: var(--primary); }
+  .sub { color: var(--muted-foreground); font-size: 0.76rem; margin: 1px 0 0;
+         max-width: 78ch; }
+  #run { font: 600 0.82rem var(--mono); color: var(--primary-foreground);
+         background: var(--primary); border: none; border-radius: var(--radius);
+         padding: 7px 18px; cursor: pointer; transition: filter .2s; }
+  #run:hover { filter: brightness(1.12); }
+  #run:disabled { background: var(--border-strong); color: var(--muted-foreground);
+                  cursor: wait; filter: none; }
+  #run:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+  #verdict { border: 1px solid var(--border); border-radius: var(--radius);
+             padding: 7px 12px; margin-bottom: 10px; display: none;
+             font: 0.8rem var(--mono); }
+  #verdict.show { display: block; }
+  #verdict.ok { border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+                background: color-mix(in srgb, var(--ok) 8%, transparent);
+                color: var(--ok); }
+  #verdict.fail { border-color: color-mix(in srgb, var(--destructive) 45%, transparent);
+                  background: color-mix(in srgb, var(--destructive) 8%, transparent);
+                  color: var(--destructive); }
+  #verdict small { color: var(--muted-foreground); display: block; margin-top: 2px;
+                   font-size: 0.68rem; }
+
+  /* KPI strip — the packed heartbeat */
+  .kpis { display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+          gap: 6px; margin-bottom: 8px; }
+  .kpi { border: 1px solid var(--border); background: var(--card);
+         border-radius: var(--radius); padding: 6px 10px 7px; min-width: 0; }
+  .klabel { display: block; color: var(--muted-foreground);
+            font: 600 0.58rem var(--mono); letter-spacing: 0.09em;
+            text-transform: uppercase; }
+  .kvalue { display: block; font: 700 1.02rem var(--mono);
+            font-variant-numeric: tabular-nums; margin-top: 1px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi.ok .kvalue { color: var(--ok); }
+  .kpi.bad .kvalue { color: var(--destructive); }
+  .kpi.live .kvalue { color: var(--warn); }
+
+  /* step progress segments */
+  #progress { display: flex; gap: 3px; margin-bottom: 10px; }
+  #progress i { flex: 1; height: 4px; border-radius: 2px;
+                background: var(--muted); transition: background .25s; }
+  #progress i.active { background: var(--warn);
+                       animation: segpulse 0.9s infinite; }
+  #progress i.ok { background: var(--ok); }
+  #progress i.fail { background: var(--destructive); }
+  @keyframes segpulse { 50% { opacity: 0.35; } }
+
+  .layout { display: grid; grid-template-columns: minmax(400px, 42%) 1fr;
+            gap: 12px; align-items: start; }
+  .diacol { position: sticky; top: 10px; }
+  #diagram { border: 1px solid var(--border); border-radius: var(--radius);
+             background: var(--card); padding: 6px; }
   #svg { display: block; width: 100%; height: auto; }
-  #state { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
-  .schip { border: 1px solid var(--line); background: var(--panel-2);
-           border-radius: 999px; padding: 3px 11px; font: 0.74rem var(--mono);
-           color: var(--muted); }
-  .schip b { color: var(--ink); font-weight: 600; }
-  .schip.good b { color: var(--ok); }
-  @media (max-width: 1060px) {
+  .diagstats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px;
+               font: 0.64rem var(--mono); color: var(--muted-foreground); }
+  .diagstats b { color: var(--foreground);
+                 font-variant-numeric: tabular-nums; }
+  @media (max-width: 1040px) {
     .layout { grid-template-columns: 1fr; }
     .diacol { position: sticky; top: 0; z-index: 6;
-              background: var(--bg); padding: 8px 0 10px;
-              margin: -8px 0 0; }
-    #diagram { max-height: 52vh; overflow: hidden; }
-    #svg { max-height: 46vh; }
+              background: var(--background); padding: 6px 0 8px;
+              margin: -6px 0 0; }
+    #diagram { max-height: 48vh; overflow: hidden; }
+    #svg { max-height: 42vh; }
   }
 
-  .nrect { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.2;
-           rx: 8; transition: stroke .25s, stroke-width .25s; }
-  g.node.pulse .nrect { stroke: var(--accent); stroke-width: 2.6; }
-  g.node.pulse-amber .nrect { stroke: var(--warn); stroke-width: 2.6; }
-  g.node.pulse-red .nrect { stroke: var(--bad); stroke-width: 2.6; }
-  g.node.pulse-green .nrect { stroke: var(--ok); stroke-width: 2.6; }
-  .nlabel { fill: var(--ink); font: 600 11px var(--mono); }
-  .nsub { fill: var(--muted); font: 9px var(--mono); }
-  .path { fill: none; stroke: #2c3d52; stroke-width: 1.6;
+  .nrect { fill: var(--muted); stroke: var(--border); stroke-width: 1.1;
+           rx: 7; transition: stroke .25s, stroke-width .25s; }
+  g.node.pulse .nrect { stroke: var(--primary); stroke-width: 2.4; }
+  g.node.pulse-amber .nrect { stroke: var(--warn); stroke-width: 2.4; }
+  g.node.pulse-red .nrect { stroke: var(--destructive); stroke-width: 2.4; }
+  .nlabel { fill: var(--card-foreground); font: 600 10.5px var(--mono); }
+  .nsub { fill: var(--muted-foreground); font: 8.5px var(--mono); }
+  .path { fill: none; stroke: #2a3a58; stroke-width: 1.5;
           marker-end: url(#arrow); }
-  .path.lit { stroke: var(--accent); }
+  .path.lit { stroke: var(--primary); }
   .path.lit-read { stroke: var(--read); }
   .path.lit-warn { stroke: var(--warn); }
-  .cnt { fill: var(--accent); font: 700 11px var(--mono); }
-  .square { fill: #1d3450; stroke: #33507a; }
-  .square.on { fill: var(--accent); stroke: var(--accent); }
+  .cnt { fill: var(--primary); font: 700 10.5px var(--mono); }
+  .square { fill: #163047; stroke: #2b4a6e; }
+  .square.on { fill: var(--primary); stroke: var(--primary); }
   .square.walk { fill: var(--ok); stroke: var(--ok); }
-  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 10px 2px;
-            font: 0.7rem var(--mono); color: var(--muted); }
-  .legend i { display: inline-block; width: 9px; height: 9px;
-              border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
-  /* descending process: connected step cards on a vertical spine */
-  .colhead { font: 0.7rem var(--mono); color: var(--muted);
-             letter-spacing: 0.1em; text-transform: uppercase;
-             margin: 2px 0 8px 6px; }
-  /* steady view: the panel scrolls internally, the page never moves */
-  .stepscol { max-height: calc(100vh - 110px); overflow-y: auto;
-              padding-right: 6px; }
-  .stepscol::-webkit-scrollbar { width: 8px; }
-  .stepscol::-webkit-scrollbar-thumb { background: var(--line);
+  .colhead { font: 600 0.6rem var(--mono); color: var(--muted-foreground);
+             letter-spacing: 0.11em; text-transform: uppercase;
+             margin: 0 0 6px 4px; display: flex; justify-content: space-between; }
+  .stepscol { max-height: calc(100vh - 96px); overflow-y: auto;
+              padding-right: 5px; }
+  .stepscol::-webkit-scrollbar { width: 7px; }
+  .stepscol::-webkit-scrollbar-thumb { background: var(--border-strong);
     border-radius: 4px; }
   .stepscol::-webkit-scrollbar-track { background: transparent; }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .step { border: 1px solid var(--line); border-radius: 9px;
-          background: var(--panel); overflow: hidden; position: relative; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .step { border: 1px solid var(--border); background: var(--card);
+          border-radius: var(--radius); overflow: hidden; position: relative;
+          transition: border-color .2s; }
+  .step:hover { border-color: var(--border-strong); }
   .step:not(:last-child)::after { content: ""; position: absolute;
-    left: 13px; bottom: -9px; width: 2px; height: 10px;
-    background: var(--line); }
-  .step-head { display: flex; align-items: center; gap: 9px;
-               padding: 8px 12px 8px 30px; position: relative; }
-  .dot { position: absolute; left: 9px; top: 13px; width: 9px; height: 9px;
-         border-radius: 50%; background: var(--line); }
+    left: 11px; bottom: -6px; width: 2px; height: 7px;
+    background: var(--border); }
+  .step-head { display: flex; align-items: center; gap: 7px;
+               padding: 5px 8px 5px 24px; position: relative;
+               cursor: default; }
+  .dot { position: absolute; left: 8px; top: 9px; width: 7px; height: 7px;
+         border-radius: 50%; background: var(--border-strong); }
   .step.running .dot { background: var(--warn);
-                        animation: pulse 0.9s infinite; }
-  .step.ok .dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
-  .step.fail .dot { background: var(--bad); box-shadow: 0 0 6px var(--bad); }
-  @keyframes pulse { 50% { opacity: 0.25; } }
-  .sid { font: 700 0.66rem var(--mono); color: var(--accent);
-         background: rgba(78,161,255,0.12);
-         border: 1px solid rgba(78,161,255,0.3);
-         padding: 1px 7px; border-radius: 6px; }
-  .name { font-size: 0.86rem; }
-  .req { color: var(--muted); font: 0.7rem var(--mono); }
-  .dur { margin-left: auto; color: var(--muted); font: 0.7rem var(--mono); }
-  .status { font: 0.7rem var(--mono); padding: 1px 7px; border-radius: 6px;
-            border: 1px solid var(--line); }
-  .status.ok { color: var(--ok); border-color: rgba(126,231,135,.4); }
-  .status.fail { color: var(--bad); border-color: rgba(255,123,114,.4); }
-  details { border-top: 1px solid var(--line); }
-  details summary { cursor: pointer; padding: 6px 12px; color: var(--muted);
-                    font-size: 0.73rem; font-family: var(--mono);
-                    list-style: none; }
+                        animation: segpulse 0.9s infinite; }
+  .step.ok .dot { background: var(--ok); box-shadow: 0 0 5px var(--ok); }
+  .step.fail .dot { background: var(--destructive);
+                    box-shadow: 0 0 5px var(--destructive); }
+  .sid { font: 700 0.58rem var(--mono); color: var(--primary);
+         background: color-mix(in srgb, var(--primary) 12%, transparent);
+         border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+         padding: 0 6px; border-radius: 5px; }
+  .name { font-size: 0.74rem; white-space: nowrap; }
+  .result { font: 600 0.62rem var(--mono); color: var(--ok);
+            background: color-mix(in srgb, var(--ok) 9%, transparent);
+            border: 1px solid color-mix(in srgb, var(--ok) 28%, transparent);
+            padding: 0 6px; border-radius: 5px; white-space: nowrap;
+            max-width: 200px; overflow: hidden; text-overflow: ellipsis;
+            font-variant-numeric: tabular-nums; }
+  .step.fail .result { color: var(--destructive);
+    background: color-mix(in srgb, var(--destructive) 9%, transparent);
+    border-color: color-mix(in srgb, var(--destructive) 28%, transparent); }
+  .req { color: var(--muted-foreground); font: 0.6rem var(--mono);
+         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+         min-width: 0; flex: 0 1 auto; }
+  .dur { margin-left: auto; color: var(--muted-foreground);
+         font: 0.6rem var(--mono); font-variant-numeric: tabular-nums;
+         white-space: nowrap; }
+  .status { font: 0.6rem var(--mono); padding: 0 6px; border-radius: 5px;
+            border: 1px solid var(--border-strong);
+            font-variant-numeric: tabular-nums; }
+  .status.ok { color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+  .status.fail { color: var(--destructive);
+    border-color: color-mix(in srgb, var(--destructive) 40%, transparent); }
+  details { border-top: 1px solid var(--border); }
+  details summary { cursor: pointer; padding: 4px 8px;
+                    color: var(--muted-foreground); font-size: 0.62rem;
+                    font-family: var(--mono); list-style: none;
+                    transition: color .2s; }
+  details summary:hover { color: var(--foreground); }
   details summary::before { content: "\25B8 "; }
   details[open] summary::before { content: "\25BE "; }
-  pre { margin: 0; padding: 2px 12px 10px; overflow-x: auto;
-        font: 0.72rem/1.5 var(--mono); }
-  .empty { color: var(--muted); font-family: var(--mono); font-size: 0.84rem;
-           border: 1px dashed var(--line); border-radius: 10px;
-           padding: 18px; text-align: center; }
+  pre { margin: 0; padding: 2px 8px 8px; overflow-x: auto;
+        font: 0.66rem/1.45 var(--mono); }
+  .empty { color: var(--muted-foreground); font-family: var(--mono);
+           font-size: 0.72rem; border: 1px dashed var(--border-strong);
+           border-radius: var(--radius); padding: 14px; text-align: center; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 8px 2px;
+            font: 0.6rem var(--mono); color: var(--muted-foreground); }
+  .legend i { display: inline-block; width: 8px; height: 8px;
+              border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.01s !important; transition-duration: 0.01s !important; }
+  }
 </style>
 </head>
 <body>
@@ -137,21 +197,39 @@
     <div>
       <h1>Tenant Ledger v2 — <span>E2E Flow Simulator</span></h1>
       <p class="sub">One button runs the full 14-step money journey against the live
-      ledger. The diagram floats alongside and descends with the process —
-      actor, API, core, database — with real data packets falling through the
-      system as each step executes. Keys stay server-side.</p>
+      ledger. Steady view: the diagram floats, the newest request appears on
+      top, history descends inside its panel — the page never moves.</p>
     </div>
     <button id="run">Run the flow</button>
   </header>
 
   <div id="verdict"></div>
 
+  <div class="kpis">
+    <div class="kpi" id="k-run-box"><span class="klabel">Run</span>
+      <span class="kvalue" id="k-run">—</span></div>
+    <div class="kpi"><span class="klabel">Journals</span>
+      <span class="kvalue" id="k-journals">0</span></div>
+    <div class="kpi"><span class="klabel">Legs</span>
+      <span class="kvalue" id="k-legs">0</span></div>
+    <div class="kpi"><span class="klabel">USD</span>
+      <span class="kvalue" id="k-usd">—</span></div>
+    <div class="kpi"><span class="klabel">EUR</span>
+      <span class="kvalue" id="k-eur">—</span></div>
+    <div class="kpi"><span class="klabel">Held</span>
+      <span class="kvalue" id="k-held">0</span></div>
+    <div class="kpi"><span class="klabel">Chain</span>
+      <span class="kvalue" id="k-verify">—</span></div>
+  </div>
+
+  <div id="progress"></div>
+
   <div class="legend">
-    <span><i style="background:#4ea1ff"></i>request</span>
-    <span><i style="background:#7ee787"></i>response</span>
-    <span><i style="background:#9ecbff"></i>read</span>
-    <span><i style="background:#f0b848"></i>support / duplicate</span>
-    <span><i style="background:#ff7b72"></i>rejected</span>
+    <span><i style="background:var(--primary)"></i>request</span>
+    <span><i style="background:var(--ok)"></i>response</span>
+    <span><i style="background:var(--read)"></i>read</span>
+    <span><i style="background:var(--warn)"></i>support / duplicate</span>
+    <span><i style="background:var(--destructive)"></i>rejected</span>
   </div>
 
   <div class="layout">
@@ -159,23 +237,20 @@
       <div id="diagram">
         <svg id="svg" viewBox="0 0 480 620" aria-label="Descending system flow diagram"></svg>
       </div>
-      <div id="state">
-        <span class="schip">client <b id="st-client">—</b></span>
-        <span class="schip">USD <b id="st-usd">—</b></span>
-        <span class="schip">EUR <b id="st-eur">—</b></span>
-        <span class="schip">held <b id="st-held">0</b></span>
-        <span class="schip">journals <b id="st-journals">0</b></span>
-        <span class="schip">legs <b id="st-legs">0</b></span>
-        <span class="schip good">verify <b id="st-verify">—</b></span>
+      <div class="diagstats">
+        <span>requests <b id="ds-reqs">0</b></span>
+        <span>avg latency <b id="ds-lat">—</b></span>
+        <span>elapsed <b id="ds-elapsed">—</b></span>
+        <span>client <b id="ds-client">—</b></span>
       </div>
     </div>
 
     <div class="stepscol">
-      <div class="colhead">request history · newest first ↓</div>
+      <div class="colhead"><span>request history · newest first ↓</span>
+        <span>14 steps</span></div>
       <ol id="steps">
-        <li class="empty" id="placeholder">press “Run the flow” — the view
-        stays steady: the newest request appears on top, the history
-        descends inside this panel, the diagram floats alongside</li>
+        <li class="empty" id="placeholder">press “Run the flow” — the newest
+        request appears on top; the history descends inside this panel</li>
       </ol>
     </div>
   </div>
@@ -236,7 +311,7 @@ const nodeEls = {};
 for (const id in NODES) {
   const n = NODES[id];
   const g = el("g", { class: "node", id: "n-" + id });
-  el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8,
+  el("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 7,
                class: "nrect" }, g);
   const label = el("text", { x: n.x + n.w / 2, y: n.y + 26,
     "text-anchor": "middle", class: "nlabel" }, g);
@@ -251,7 +326,7 @@ const tableEls = {}, tableCounts = {};
 for (const id in TABLES) {
   const t = TABLES[id];
   const g = el("g", { class: "node", id: "t-" + id });
-  el("rect", { x: t.x, y: 372, width: 64, height: 58, rx: 8,
+  el("rect", { x: t.x, y: 372, width: 64, height: 58, rx: 7,
                class: "nrect" }, g);
   const label = el("text", { x: t.x + 32, y: 394, "text-anchor": "middle",
     class: "nlabel" }, g);
@@ -270,9 +345,8 @@ const trig = el("text", { x: 240, y: 464, "text-anchor": "middle",
   fill: "#ff9d97", style: "font:9.5px var(--mono)" });
 trig.textContent = "DB TRIGGERS · balance-to-zero · leg count · append-only";
 
-/* hash chain lives inside the journals node */
 const chainLabel = el("text", { x: 174, y: 280, class: "nlabel",
-  fill: "#7ee787", style: "font:600 9.5px var(--mono)" });
+  fill: "#22c55e", style: "font:600 9.5px var(--mono)" });
 chainLabel.textContent = "hash chain";
 const squaresG = el("g", {});
 const chainMore = el("text", { x: 322, y: 292, class: "nsub",
@@ -285,11 +359,15 @@ const flowNote2 = el("text", { x: 240, y: 516, "text-anchor": "middle",
   class: "nsub", style: "font:9.5px var(--mono)" });
 flowNote2.textContent = "trial balance per currency ≡ 0 · custody = clients + income + equity";
 const flowNote3 = el("text", { x: 240, y: 548, "text-anchor": "middle",
-  class: "nlabel", style: "font:600 11px var(--mono); fill:#9aa7b4" });
+  class: "nlabel", style: "font:600 11px var(--mono); fill:#94a3b8" });
 flowNote3.textContent = "↓ the process descends: actor → api → core → data ↓";
 
 /* ---------- state ---------- */
-const state = { journals: 0, legs: 0, chain: 0, squares: [] };
+const state = { journals: 0, legs: 0, chain: 0, squares: [],
+                requests: 0, latencyTotal: 0, elapsedAt: 0 };
+const STEP_ORDER = ["health","import","resend","transfer","hold","capture",
+                    "balance","summary","fx","support_view","support_forbidden",
+                    "reverse","audit","verification"];
 
 function setChip(id, value) {
   const chip = document.getElementById(id);
@@ -305,20 +383,31 @@ function pulse(nodeId, mode, ms) {
   if (!node) return;
   const cls = "pulse" + (mode ? "-" + mode : "");
   node.classList.add(cls);
-  setTimeout(() => node.classList.remove(cls), ms || 1100);
+  setTimeout(() => node.classList.remove(cls), ms || 1000);
 }
 function lightPath(pathId, mode, ms) {
   const path = pathEls[pathId];
   if (!path) return;
   const cls = "lit" + (mode ? "-" + mode : "");
   path.classList.add(cls);
-  setTimeout(() => path.classList.remove(cls), ms || 1100);
+  setTimeout(() => path.classList.remove(cls), ms || 1000);
 }
+
+/* ---------- progress bar ---------- */
+const progressEl = document.getElementById("progress");
+const progressSegs = {};
+STEP_ORDER.forEach(id => {
+  const seg = document.createElement("i");
+  progressEl.appendChild(seg);
+  progressSegs[id] = seg;
+});
 
 /* ---------- packets ---------- */
 const packetLayer = el("g", { id: "packets" });
-const COLORS = { req: "#4ea1ff", resp: "#7ee787", read: "#9ecbff",
-                 support: "#f0b848", error: "#ff7b72", warn: "#f0b848" };
+const COLORS = { req: "#38bdf8", resp: "#22c55e", read: "#7dd3fc",
+                 support: "#eab308", error: "#ef4444", warn: "#eab308" };
+const REDUCED = window.matchMedia
+  && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function movePacket(pathId, label, kind, reverse) {
   return new Promise((resolve) => {
@@ -326,16 +415,16 @@ function movePacket(pathId, label, kind, reverse) {
     if (!path) { resolve(); return; }
     const total = path.getTotalLength();
     const g = el("g", {}, packetLayer);
-    const width = Math.max(44, label.length * 7.0 + 14);
-    el("rect", { x: 0, y: -11, width: width, height: 21,
-      rx: 10, fill: "#0d1520", stroke: COLORS[kind] || COLORS.req,
-      "stroke-width": 1.4 }, g);
+    const width = Math.max(40, label.length * 6.6 + 12);
+    el("rect", { x: 0, y: -10, width: width, height: 19,
+      rx: 9, fill: "#0d1520", stroke: COLORS[kind] || COLORS.req,
+      "stroke-width": 1.3 }, g);
     const text = el("text", { x: width / 2, y: 3, "text-anchor": "middle",
       fill: COLORS[kind] || COLORS.req,
-      style: "font:600 10px var(--mono)" }, g);
+      style: "font:600 9.5px var(--mono)" }, g);
     text.textContent = label;
     const start = performance.now();
-    const duration = 620;
+    const duration = REDUCED ? 30 : 560;
     function frame(now) {
       const t = Math.min(1, (now - start) / duration);
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
@@ -345,9 +434,9 @@ function movePacket(pathId, label, kind, reverse) {
         "translate(" + point.x + "," + point.y + ")");
       if (t < 1) requestAnimationFrame(frame);
       else {
-        g.style.transition = "opacity .35s";
+        g.style.transition = "opacity .3s";
         g.style.opacity = "0";
-        setTimeout(() => g.remove(), 400);
+        setTimeout(() => g.remove(), 350);
         resolve();
       }
     }
@@ -361,7 +450,7 @@ async function runHops(hops) {
       const [pathId, label, kind, reverse] = hop;
       lightPath(pathId, kind === "read" ? "read" : "");
       movePacket(pathId, label, kind, reverse).catch(() => {});
-      await sleep(190);
+      await sleep(170);
     }
   }
 }
@@ -376,7 +465,7 @@ function addChainSquares(count) {
     const square = el("rect", { x: 174 + col * 16, y: 288 + row * 16,
       width: 12, height: 12, rx: 3, class: "square" }, squaresG);
     state.squares.push(square);
-    setTimeout(() => square.classList.add("on"), i * 160);
+    setTimeout(() => square.classList.add("on"), i * 150);
   }
   chainMore.textContent = state.chain > 18 ? "+" + (state.chain - 18) : "";
 }
@@ -384,11 +473,11 @@ function addChainSquares(count) {
 async function walkChain() {
   for (const square of state.squares) {
     square.classList.add("walk");
-    await sleep(130);
+    await sleep(REDUCED ? 20 : 120);
   }
 }
 
-/* ---------- choreography (unchanged ids, descending geometry) ---------- */
+/* ---------- choreography ---------- */
 const CHOREO = {
   health: { hops: [["adv_api", "GET /health", "req"]],
             back: [["adv_api", "200 ok", "resp", true]],
@@ -435,7 +524,7 @@ const CHOREO = {
                     ["api_jrn", "query", "read"],
                     ["jrn_pst", "Σ legs", "read"],
                     ["jrn_acc", "client book", "read"]],
-             back: [["adv_api", "USD 7025", "resp", true]],
+             back: [["adv_api", "USD 70.25", "resp", true]],
              pulse: ["journals"] },
   summary: { hops: [["adv_api", "GET summary", "read"],
                     ["api_jrn", "group by month", "read"],
@@ -484,11 +573,11 @@ function playStep(stepId) {
     const c = CHOREO[stepId] || {
       hops: [["adv_api", stepId, "req"]],
       back: [["adv_api", "done", "resp", true]], pulse: [] };
-    (c.pulse || []).forEach(n => pulse(n, "", 1400));
-    (c.amber || []).forEach(n => pulse(n, "amber", 1400));
-    (c.red || []).forEach(n => pulse(n, "red", 1600));
+    (c.pulse || []).forEach(n => pulse(n, "", 1300));
+    (c.amber || []).forEach(n => pulse(n, "amber", 1300));
+    (c.red || []).forEach(n => pulse(n, "red", 1500));
     runHops(c.hops).then(() => runHops(c.back || [])).catch(() => {});
-    if (c.chainWalk) setTimeout(() => walkChain().catch(() => {}), 900);
+    if (c.chainWalk) setTimeout(() => walkChain().catch(() => {}), 850);
   } catch (error) { /* the show must go on */ }
 }
 
@@ -497,12 +586,12 @@ function applyCounters(stepId) {
   if (!c || !c.counters) return;
   if (c.counters.journal) {
     state.journals += c.counters.journal;
-    setChip("st-journals", state.journals);
+    setChip("k-journals", state.journals);
     bumpTable("journal", c.counters.journal);
   }
   if (c.counters.posting) {
     state.legs += c.counters.posting;
-    setChip("st-legs", state.legs);
+    setChip("k-legs", state.legs);
     bumpTable("posting", c.counters.posting);
   }
   if (c.counters.account) bumpTable("account", c.counters.account);
@@ -510,22 +599,64 @@ function applyCounters(stepId) {
   if (c.chain) addChainSquares(c.chain);
 }
 
+function fmtMinor(n) {
+  if (typeof n !== "number" || isNaN(n)) return "—";
+  return (n / 100).toLocaleString(undefined,
+    { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+/* per-step result chips: real data, packed into the history row */
+const RESULT_FMT = {
+  health: () => "ok",
+  import: p => (p.accepted ?? "—") + "✓ · " + (p.rejected ?? 0) + "✗",
+  resend: p => "dup " + (p.duplicates ?? 0),
+  transfer: p => "A " + fmtMinor(p.from_balance_cents)
+    + " · B " + fmtMinor(p.to_balance_cents),
+  hold: p => "held " + fmtMinor(p.amount),
+  capture: p => "jrnl " + (p.journal_id ?? "—"),
+  balance: p => (p.balances || []).map(b =>
+    b.currency + " " + fmtMinor(b.balance_cents)).join(" · ") || "—",
+  summary: p => (p.rows || []).length + " buckets",
+  fx: p => fmtMinor(p.buy_amount_minor) + " " + (p.buy_currency || ""),
+  support_view: p => Object.keys(p).length + " fields",
+  support_forbidden: () => "403",
+  reverse: p => "of #" + (p.reversal_of ?? "—"),
+  audit: p => (p.events || []).slice(0, 3).map(e => e.action).join(" ·"),
+  verification: p => p.intact ? "✓ intact" : "✗ " + (p.failures || []).length,
+};
+
+function resultChip(stepId, payload) {
+  try {
+    const fmt = RESULT_FMT[stepId];
+    return fmt ? fmt(payload || {}) : "";
+  } catch (error) { return ""; }
+}
+
 function applyState(stepId, payload) {
   try {
-    if (stepId === "hold") setChip("st-held", payload.amount || 0);
-    if (stepId === "capture") setChip("st-held", 0);
+    if (stepId === "hold") setChip("k-held", fmtMinor(payload.amount));
+    if (stepId === "capture") setChip("k-held", "0.00");
     if (stepId === "balance" && payload.balances)
       payload.balances.forEach(b =>
-        setChip("st-" + b.currency.toLowerCase(), b.balance_cents));
+        setChip("k-" + b.currency.toLowerCase(), fmtMinor(b.balance_cents)));
     if (stepId === "fx") {
-      setChip("st-usd", payload.sell_balance_minor);
-      setChip("st-eur", payload.buy_balance_minor);
+      setChip("k-usd", fmtMinor(payload.sell_balance_minor));
+      setChip("k-eur", fmtMinor(payload.buy_balance_minor));
     }
     if (stepId === "verification") {
-      setChip("st-verify", (payload.intact ? "✓ intact" : "✗ broken")
-        + (payload.journals ? " · chain " + payload.journals : ""));
+      setChip("k-verify", (payload.intact ? "✓ " : "✗ ")
+        + (payload.journals || 0) + " jrnl");
     }
-  } catch (error) { /* state chips are decorative */ }
+  } catch (error) { /* KPIs are decorative */ }
+}
+
+function trackLatency(event) {
+  state.requests += 1;
+  state.latencyTotal += (event.duration_ms || 0);
+  setChip("ds-reqs", state.requests);
+  setChip("ds-lat", (state.latencyTotal / state.requests).toFixed(1) + " ms");
+  if (state.elapsedAt) setChip("ds-elapsed",
+    ((performance.now() - state.elapsedAt) / 1000).toFixed(1) + " s");
 }
 
 /* ---------- descending steps list + SSE ---------- */
@@ -542,6 +673,8 @@ function pretty(value) {
 function addStep(event) {
   const placeholder = document.getElementById("placeholder");
   if (placeholder) placeholder.remove();
+  const seg = progressSegs[event.id];
+  if (seg) { seg.className = "active"; }
   const li = document.createElement("li");
   li.className = "step running";
   li.innerHTML =
@@ -550,7 +683,8 @@ function addStep(event) {
     '<span class="name">' + event.name + "</span>" +
     '<span class="req">' + event.request.method + " " +
     event.request.path + "</span>" +
-    '<span class="dur">running…</span></div>' +
+    '<span class="result" style="display:none"></span>' +
+    '<span class="dur">…</span></div>' +
     '<details><summary>request</summary><pre>' + pretty(event.request) +
     "</pre></details>";
   stepsEl.prepend(li);
@@ -561,12 +695,17 @@ function finishStep(event) {
   const li = rows.get(event.id);
   if (!li) return;
   li.className = "step " + (event.ok ? "ok" : "fail");
-  li.querySelector(".dur").textContent = event.duration_ms + " ms";
+  li.querySelector(".dur").textContent = (event.duration_ms || 0) + " ms";
   const head = li.querySelector(".step-head");
   const status = document.createElement("span");
   status.className = "status " + (event.ok ? "ok" : "fail");
   status.textContent = "HTTP " + event.status;
   head.insertBefore(status, head.lastElementChild);
+  const chip = li.querySelector(".result");
+  const text = resultChip(event.id, event.response);
+  if (text) { chip.textContent = text; chip.style.display = ""; }
+  const seg = progressSegs[event.id];
+  if (seg) seg.className = event.ok ? "ok" : "fail";
   const response = document.createElement("details");
   response.innerHTML =
     '<summary>response</summary><pre>' + pretty(event.response) + "</pre>";
@@ -577,8 +716,14 @@ function finishStep(event) {
 function finish(event) {
   if (Array.isArray(event.final_balances)) {
     event.final_balances.forEach(b =>
-      setChip("st-" + b.currency.toLowerCase(), b.balance_cents));
+      setChip("k-" + b.currency.toLowerCase(), fmtMinor(b.balance_cents)));
   }
+  const runBox = document.getElementById("k-run-box");
+  setChip("k-run", event.ok ? "GREEN " + event.ok_count + "/" + event.total
+    : "FAIL @" + (event.failed_at || "?"));
+  runBox.className = "kpi " + (event.ok ? "ok" : "bad");
+  setChip("ds-elapsed", (event.total_ms / 1000).toFixed(1) + " s");
+  setChip("ds-client", event.client_ref || "—");
   verdictEl.className = "show " + (event.ok ? "ok" : "fail");
   verdictEl.innerHTML =
     (event.ok ? "ALL GREEN — " + event.ok_count + "/" + event.total +
@@ -598,14 +743,21 @@ runBtn.addEventListener("click", () => {
   verdictEl.className = "";
   rows.clear();
   state.journals = 0; state.legs = 0; state.chain = 0;
+  state.requests = 0; state.latencyTotal = 0;
+  state.elapsedAt = performance.now();
   state.squares.forEach(s => s.remove());
   state.squares = [];
   chainMore.textContent = "";
+  STEP_ORDER.forEach(id => { progressSegs[id].className = ""; });
   ["journal", "posting", "account", "hold"].forEach(
     t => { tableCounts[t].textContent = "0"; });
-  setChip("st-journals", "0"); setChip("st-legs", "0");
-  setChip("st-held", "0"); setChip("st-usd", "—");
-  setChip("st-eur", "—"); setChip("st-verify", "—");
+  setChip("k-run", "RUNNING"); setChip("k-run-box", "");
+  document.getElementById("k-run-box").className = "kpi live";
+  setChip("k-journals", "0"); setChip("k-legs", "0");
+  setChip("k-held", "0.00"); setChip("k-usd", "—");
+  setChip("k-eur", "—"); setChip("k-verify", "—");
+  setChip("ds-reqs", "0"); setChip("ds-lat", "—");
+  setChip("ds-elapsed", "0.0 s"); setChip("ds-client", "—");
   let source;
   try {
     source = new EventSource("/api/run");
@@ -617,7 +769,8 @@ runBtn.addEventListener("click", () => {
     try {
       if (event.type === "step-start") { addStep(event); playStep(event.id); }
       if (event.type === "step-done") {
-        finishStep(event); applyCounters(event.id);
+        finishStep(event); trackLatency(event);
+        applyCounters(event.id);
         applyState(event.id, event.response || {});
       }
       if (event.type === "done") { finish(event); source.close(); }
