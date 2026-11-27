@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from . import config
-from .db import make_engine, make_sessionmaker
+from .db import init_db, make_engine, make_sessionmaker
 
 
 def create_app(db_url: str | None = None) -> FastAPI:
@@ -17,6 +17,7 @@ def create_app(db_url: str | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        init_db(engine)
         yield
         engine.dispose()
 

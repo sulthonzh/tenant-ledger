@@ -33,3 +33,46 @@ def make_engine(url: str):
 
 def make_sessionmaker(engine):
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+def init_db(engine) -> None:
+    from . import models  # noqa: F401 — import registers the mapped tables
+    Base.metadata.create_all(engine)
+    _create_triggers(engine)
+
+
+def _create_triggers(engine) -> None:
+    with engine.begin() as conn:
+        conn.exec_driver_sql(
+            # Enforces the double-entry invariant at the database level: a
+            # journal may not grow past its expected leg count, and its legs
+            # must balance to zero when the final leg lands.
+            "CREATE TRIGGER IF NOT EXISTS posting_validate "
+            "AFTER INSERT ON posting "
+            "BEGIN "
+            "  SELECT CASE "
+            "    WHEN (SELECT COUNT(*) FROM posting "
+            "          WHERE journal_id = NEW.journal_id) "
+            "         > (SELECT expected_legs FROM journal "
+            "            WHERE id = NEW.journal_id) "
+            "    THEN RAISE(ABORT, 'posting exceeds journal leg count') "
+            "  END; "
+            "  SELECT CASE "
+            "    WHEN (SELECT COUNT(*) FROM posting "
+            "          WHERE journal_id = NEW.journal_id) "
+            "         = (SELECT expected_legs FROM journal "
+            "            WHERE id = NEW.journal_id) "
+            "     AND (SELECT COALESCE(SUM(CASE direction "
+            "                     WHEN 'debit' THEN amount "
+            "                     ELSE -amount END), 0) "
+            "          FROM posting WHERE journal_id = NEW.journal_id) != 0 "
+            "    THEN RAISE(ABORT, 'journal legs must balance to zero') "
+            "  END; "
+            "END")
+        for table in ("journal", "posting", "audit_log"):
+            for op in ("UPDATE", "DELETE"):
+                conn.exec_driver_sql(
+                    f"CREATE TRIGGER IF NOT EXISTS {table}_no_{op.lower()} "
+                    f"BEFORE {op} ON {table} "
+                    f"BEGIN SELECT RAISE(ABORT, '{table} is append-only'); "
+                    f"END")
