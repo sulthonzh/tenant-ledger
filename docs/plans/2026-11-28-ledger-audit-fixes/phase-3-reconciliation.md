@@ -9,10 +9,10 @@
 live-DB rollout of `statement.content_hash` (Task 5's column).
 
 **Line anchors note:** line numbers below refer to
-`tenant_ledger/reconciliation.py` at commit `4e4475f`; they shift as tasks
+`tenant_ledger/reconciliation.py` at commit `c13ce67`; they shift as tasks
 land — anchor edits by the quoted code, not the numbers.
 
-**Verified defects (commit 4e4475f):**
+**Verified defects (commit c13ce67):**
 - Single mixed-currency `variance_minor` (`reconciliation.py:208-211`,
   `models.py:217`) — sums across currencies and ignores movement
   direction within each side.

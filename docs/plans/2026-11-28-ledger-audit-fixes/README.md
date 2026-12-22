@@ -17,7 +17,7 @@ Register pass. Steps use checkbox (`- [ ]`) syntax for tracking.
   ledgers, compare with tenant-ledger, list gaps/missings with evidence,
   write specifications into implementation plans; re-sharpen existing docs.
 - Produced by the prometheus planning session against working tree commit
-  `4e4475f`; citations parent-verified against the same tree.
+  `c13ce67`; citations parent-verified against the same tree.
 - Research dossier: `docs/research/2026-11-28-real-world-ledger-practices.md`
   (primary sources, R1-R30 requirements, [SRC]/[REPO]/[OURS] provenance labels).
 - Verified gap matrix: `docs/GAP-REGISTER.md` (D1-D9 defects, P1-P3 partials,

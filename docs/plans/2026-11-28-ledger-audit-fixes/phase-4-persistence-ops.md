@@ -9,7 +9,7 @@
 column Phase 3 Task 5 introduces; the trigger bodies Phase 2/3 create are
 presumed present).
 
-**Verified defects (commit 4e4475f):**
+**Verified defects (commit c13ce67):**
 - `journal_content_immutable` WHEN clause omits `memo`, `external_id`,
   `idempotency_key`, `source` (`db.py:78-89`) although `memo`,
   `external_id`, `source` are in the hash canonical (`journals.py:115-122`)
@@ -23,7 +23,7 @@ presumed present).
 - No backup/restore/migration tooling anywhere in the repo.
 - `ops/simulator/app.py:42` references `logger`, never defined in that
   module (the module's only `logger` reference; no `import logging`) — the
-  stale-lock auto-release path (commit `10cbbe6`) raises `NameError`, so
+  stale-lock auto-release path (commit `bc793c5`) raises `NameError`, so
   the advertised auto-recovery 500s instead.
 
 **Corrections vs the previous revision (this file, gate finding 5):**

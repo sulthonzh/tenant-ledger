@@ -9,7 +9,7 @@
 balances; test fixtures reuse lifecycle endpoints). Phase 1 must be landed
 and green before this phase starts.
 
-**Verified defects (commit 4e4475f):**
+**Verified defects (commit c13ce67):**
 - Journals ordered by `id` not `(occurred_on, id)` (`statements.py:70`) —
   backdated imports are legal (`validation.py:157-158` rejects only future
   dates) and are the core import use case, so running balances can jump

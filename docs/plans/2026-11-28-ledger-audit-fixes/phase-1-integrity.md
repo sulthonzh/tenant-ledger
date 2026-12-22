@@ -13,7 +13,7 @@
 - Test: create `tests/test_lifecycle.py`, `tests/test_read_parity.py`; extend `tests/test_fx.py`, `tests/test_api.py`
 - Docs: `docs/DESIGN.md`, `docs/ARCHITECTURE.md`, `docs/GAP-ANALYSIS.md` (Task 6)
 
-**Ground truth verified in source (commit 4e4475f):**
+**Ground truth verified in source (commit c13ce67):**
 - `verify_chain` walks `status IN ('posted','pending')` (`journals.py:216-220`)
   but every journal seals into the chain at creation regardless of status
   (`create_journal` reads then-head, `journals.py:104-109`, `:142`). A
@@ -640,7 +640,7 @@ availability is a hold concern, not a ledger constraint.
 - [ ] **Step 3: `docs/GAP-ANALYSIS.md`** — prepend a status block:
 
 ```markdown
-> **Status (2026-11-28):** GAPs 1-3 are implemented (commit 8ca57b0); the
+> **Status (2026-11-28):** GAPs 1-3 are implemented (commit 855213c); the
 > reconciliation endpoint is `POST /v1/statements/{id}/reconcile` (this
 > doc's `/v1/reconciliation-runs` naming is retired). Residual hardening
 > of those features is specified in

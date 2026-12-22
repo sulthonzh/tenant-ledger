@@ -1,7 +1,7 @@
 # Gap Register - Fresh Behavioral Audit (tenant-ledger)
 
 Date: 2026-11-28
-Working tree cited: commit `4e4475f` (all `file:line` references are against
+Working tree cited: commit `c13ce67` (all `file:line` references are against
 this state; they will drift).
 Status: static code audit. It records defects and gaps verified against the
 source in this repo. It makes **no claim of regulatory compliance, adequacy,
@@ -46,7 +46,7 @@ implementation plans follow separately.
 | D7 | Defect | P1 | Journal post/cancel transitions are unaudited | `routers/journals.py:36-75` |
 | D8 | Defect | P1 | Immutability enforcement holes: 4 hash-relevant fields unguarded; artifact tables unprotected | `db.py:75-106` vs `journals.py:112-122`, `models.py:199-200`, `222-225` |
 | D9 | Defect | P2 | Simulator run lock: stale-owner release without ownership; `logger` undefined on that path | `ops/simulator/app.py:32-49`, `42`, `255-256` |
-| P1 | Partial | — | Pending lifecycle: transitions exist; promised posted/pending/available balance triple does not | old `GAP-ANALYSIS.md:79`, commit `8ca57b0`, `queries.py:102-114` |
+| P1 | Partial | — | Pending lifecycle: transitions exist; promised posted/pending/available balance triple does not | old `GAP-ANALYSIS.md:79`, commit `855213c`, `queries.py:102-114` |
 | P2 | Partial | — | Reconciliation population undefined for internal transfers (receiver leg) | `transfers.py:64-71`, `reconciliation.py:127-132` |
 | P3 | Partial | — | Statement running balance ordered by insertion id, not date | `statements.py:58-70` |
 | O1 | Optional | — | No schema migrations or trigger refresh path | `db.py:38-41`, `44-106` |
@@ -373,7 +373,7 @@ never defined in the file (it is the only occurrence) → the first stale
 release raises `NameError` and `/api/run` returns 500 instead of starting the
 flow.
 
-**Context.** Commit `10cbbe6` claims "stale SSE generators can no longer
+**Context.** Commit `bc793c5` claims "stale SSE generators can no longer
 deadlock the simulator"; the mechanism works for the deadlock case but
 introduces the release-ownership and NameError defects above. Ops surface
 only — no ledger correctness impact.
@@ -397,7 +397,7 @@ Implemented: `status` on journals with `pending` accepted at creation
 
 Promised: "Balance endpoint returns three numbers: posted, pending,
 available" (2026-11-27 `docs/GAP-ANALYSIS.md:79`) and "(3 balance types)" in
-the landing commit message (`8ca57b0`).
+the landing commit message (`855213c`).
 
 Delivered shape: a hold-only `balance/held/available` triple
 (`queries.py:102-114`) where `available = balance − active_holds`

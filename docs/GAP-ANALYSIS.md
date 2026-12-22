@@ -6,7 +6,7 @@ compliance or production readiness**.
 
 Role of this file changed. Behavioral verdicts now live in the fresh audit,
 [docs/GAP-REGISTER.md](GAP-REGISTER.md) (static, citation-verified, commit
-`4e4475f`). Industry sourcing with provenance labels lives in the companion
+`c13ce67`). Industry sourcing with provenance labels lives in the companion
 research dossier `docs/research/2026-11-28-real-world-ledger-practices.md`
 (written independently). Two corrections to the previous version of this
 file, applied here:
@@ -72,7 +72,7 @@ The ledger today ships a hold-only design: `balance/held/available` where
 `include_pending=true` swaps the balance to posted+pending, both directions
 counted (`queries.py:22-42`, `routers/clients.py:46-58`). The old promise of
 a three-number posted/pending/available endpoint (old line 79, commit
-`8ca57b0` message) is unimplemented — register P1. Which available
+`855213c` message) is unimplemented — register P1. Which available
 convention the ledger should adopt is an open design decision for the spec; this
 file only records the distinction.
 

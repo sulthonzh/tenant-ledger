@@ -1,7 +1,7 @@
 # Real-World Ledger Practices vs Tenant Ledger - Research Dossier
 
 Date: 2026-11-28
-Working tree cited: commit `4e4475f` (all `file:line` references below are
+Working tree cited: commit `c13ce67` (all `file:line` references below are
 against this state; they will drift).
 Status: research dossier. It documents source-backed industry patterns and
 compares them with the ledger's contracts. It makes **no claim of compliance,
@@ -874,7 +874,7 @@ plus, where noted, a documentation line in DESIGN.md.
   regulation. Nothing in this dossier should be read as claiming the ledger (or
   any vendor) meets safeguarding or licensing expectations — that is
   regulatory territory explicitly out of scope here.
-- **References to the ledger are against commit `4e4475f`.** They describe the
+- **References to the ledger are against commit `c13ce67`.** They describe the
   working tree on 2026-11-28 and will drift. Where I observed a
   contract-level divergence (R8-R10, R13, R15-R18, R20-R21, R25), I cite
   the reading; the separate code audit owns behavioral confirmation and
