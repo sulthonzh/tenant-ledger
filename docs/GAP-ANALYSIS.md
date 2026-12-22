@@ -1,4 +1,4 @@
-# Gap Analysis — v2 vs Real-World Tenant Ledgers
+# Gap Analysis - the ledger vs Real-World Tenant Ledgers
 
 Refreshed: 2026-11-28 (supersedes the 2026-11-27 version of this file).
 Status: comparison and entrypoint. It makes **no claim of regulatory
@@ -11,7 +11,7 @@ research dossier `docs/research/2026-11-28-real-world-ledger-practices.md`
 (written independently). Two corrections to the previous version of this
 file, applied here:
 
-1. The claim that "v2 enforces all of" the real-world storage-layer
+1. The claim that "the ledger enforces all of" the real-world storage-layer
    invariants (old lines 10-11) was false and is withdrawn — the register
    documents audit-event and trigger-coverage holes (D7, D8).
 2. The Synapse/PAYRNET causal anecdotes (old lines 36-39) were unsourced and
@@ -25,7 +25,7 @@ Fresh suite run (`bash docs/tl-test.sh`, svr1 container): 65 passed,
 not defect absence; the register's findings are static, and nearly all sit
 in untested behavior.
 
-## What v2 is
+## What the ledger is
 
 Multi-tenant double-entry money-movement ledger: balanced journals over a
 chart of accounts, per-firm hash chain, holds, reconciliation, client
@@ -44,9 +44,9 @@ list / reconcile / run fetch (`routers/reconciliation.py:14,30,37,48`);
 client statement generate / list / fetch
 (`routers/client_statements.py:16,30,48`); audit (`routers/audit.py:12`).
 
-## Comparison — practice vs v2 today
+## Comparison - practice vs the ledger today
 
-| Real-world practice | v2 status | Where / caveat |
+| Real-world practice | Ledger status | Where / caveat |
 |---|---|---|
 | Double-entry enforced at storage | Present | `db.py:46-71` posting_validate trigger; `tests/test_db.py:74-118` |
 | Append-only core | Present for journal/posting/audit_log | `db.py:92-106`; **holes**: hash-relevant fields `memo/source/external_id/idempotency_key` unguarded; statement/line/run/client_statement tables unprotected → register D8 |
@@ -67,18 +67,18 @@ The previous version stated Modern Treasury's available balance as
 the sourced research dossier, MT's available balance **excludes pending
 incoming** (posted minus outgoing pending).
 
-v2 today ships a hold-only design: `balance/held/available` where
+The ledger today ships a hold-only design: `balance/held/available` where
 `available = balance − active_holds` (`queries.py:102-114`), and
 `include_pending=true` swaps the balance to posted+pending, both directions
 counted (`queries.py:22-42`, `routers/clients.py:46-58`). The old promise of
 a three-number posted/pending/available endpoint (old line 79, commit
 `8ca57b0` message) is unimplemented — register P1. Which available
-convention v2 should adopt is an open design decision for the spec; this
+convention the ledger should adopt is an open design decision for the spec; this
 file only records the distinction.
 
 ## Old GAP 1-4 → current status → phase (continuity map)
 
-| Old gap | Old claim ("what v2 lacks") | Current reality | Phase in register |
+| Old gap | Old claim ("what the ledger lacks") | Current reality | Phase in register |
 |---|---|---|---|
 | GAP 1 — Reconciliation | "No way to import a custodian statement... no break detection" (old line 41) | **Stale claim.** Import, matching, break classification, immutable runs all exist (`reconciliation.py`); defects: population/match guards (D4), variance semantics (D5), transfer population undefined (P2). The proposed `custody:pending` clearing account (old line 47) was **not** built (`config.py:21` has only `custody:default`) | Phase 3 |
 | GAP 2 — Pending lifecycle | "All journals post immediately... no distinction" (old line 68) | **Stale claim.** pending/posted/cancelled transitions exist; the promised three-number balance endpoint does not (P1); lifecycle transitions unaudited (D7); cancelled-journal chain semantics broken (D1) | Phase 1 (+ P1 decision) |

@@ -1,6 +1,6 @@
 # Architecture
 
-Tenant Ledger v2 is a multi-tenant double-entry ledger: every client money
+Tenant Ledger is a multi-tenant double-entry ledger: every client money
 movement is a **balanced journal** (debits = credits, enforced by a database
 trigger) over a per-currency **chart of accounts**, each journal is sealed
 into a per-firm **hash chain** (tamper-evident), and the whole book is
@@ -50,11 +50,11 @@ flowchart TB
 
 ```mermaid
 C4Context
-    title Tenant Ledger v2 — System Context
+    title Tenant Ledger - System Context
     Person(advisor, "Advisor", "Records money movements and corrections for the firm's clients")
     Person(support, "Support staff", "Looks up a client's balances, nothing more")
     Person(compliance, "Compliance", "Walks the audit trail and verifies the hash chain")
-    System(tl, "Tenant Ledger v2", "Multi-tenant double-entry ledger with tamper-evident journals")
+    System(tl, "Tenant Ledger", "Multi-tenant double-entry ledger with tamper-evident journals")
     System_Ext(custodian, "Custodian / spreadsheets", "Bulk movement files arrive as import rows")
     System_Ext(ops, "Ops & monitoring stack", "Synthetic E2E monitor, simulator, Prometheus, Grafana")
     Rel(advisor, tl, "Imports, transfers, FX, holds, reversals", "HTTPS, X-API-Key")
@@ -68,8 +68,8 @@ C4Context
 
 ```mermaid
 C4Container
-    title Tenant Ledger v2 — Containers
-    Container_Boundary(c1, "tenant-ledger-v2 repository") {
+    title Tenant Ledger - Containers
+    Container_Boundary(c1, "tenant-ledger repository") {
         Container(api, "Ledger API", "FastAPI, SQLAlchemy 2.x", "Journals, holds, verification, audit")
         ContainerDb(db, "Ledger store", "SQLite (WAL)", "Accounts, journals, postings, holds, audit log")
         Container(synth, "Synthetic E2E monitor", "Python, Prometheus client", "Runs the full flow every interval; exposes metrics")

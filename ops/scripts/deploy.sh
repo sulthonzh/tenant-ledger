@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ship the consolidated stack (v2 ledger + monitoring) to svr1 and bring it
+# Ship the consolidated stack (ledger + monitoring) to svr1 and bring it
 # up. Compose must run on the engine host so bind mounts resolve there.
 set -e
 cd "$(dirname "$0")/../.."

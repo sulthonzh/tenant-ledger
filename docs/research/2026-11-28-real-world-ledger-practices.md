@@ -1,10 +1,10 @@
-# Real-World Ledger Practices vs Tenant Ledger v2 — Research Dossier
+# Real-World Ledger Practices vs Tenant Ledger - Research Dossier
 
 Date: 2026-11-28
 Working tree cited: commit `4e4475f` (all `file:line` references below are
 against this state; they will drift).
 Status: research dossier. It documents source-backed industry patterns and
-compares them with v2's contracts. It makes **no claim of compliance,
+compares them with the ledger's contracts. It makes **no claim of compliance,
 regulatory adequacy, or production readiness**, and it is not a code
 review — behavioral verdicts belong to the separate code audit.
 
@@ -13,9 +13,9 @@ Provenance labels used throughout:
 - **[SRC]** — a pattern verified against a fetched, official source
   (URL + access date in section 2). Statements about how vendors behave
   come only from these fetched documents.
-- **[V2]** — a contract that exists in this repository, cited by
-  `file:line`. What v2 *does* is separate from what it *should* do.
-- **[OURS]** — a v2 design choice with no verified external analogue in
+- **[REPO]** - a contract that exists in this repository, cited by
+  `file:line`. What the ledger *does* is separate from what it *should* do.
+- **[OURS]** - a ledger design choice with no verified external analogue in
   this dossier's sources; presented as our contract, not industry
   consensus.
 - **[REQ]** — a testable requirement derived from the comparison. All
@@ -26,7 +26,7 @@ Provenance labels used throughout:
 ## 1. Scope and method
 
 This dossier answers: *what do real money-movement ledgers actually do for
-the concerns the tenant-ledger challenge raises, and where do v2's
+the concerns the tenant-ledger challenge raises, and where do the ledger's
 contracts match, differ, or leave the contract unspecified?*
 
 Verified primary sources (all fetched 2026-11-28, full text read):
@@ -55,7 +55,7 @@ Verified primary sources (all fetched 2026-11-28, full text read):
 The frozen original challenge (v1 repo `docs/tenant-ledger-challenge.html`,
 doc id THEVKETEHWTC-632711232-3612) was read from the local working tree
 on 2026-11-28 and is summarized in section 4. It defines the Class A
-baseline — the problem space v2 must serve — independent of any vendor.
+baseline - the problem space the ledger must serve - independent of any vendor.
 
 Out of scope: regulatory research (explicitly excluded by the request),
 PSP/rail integration design beyond naming it as Class C, and any
@@ -65,11 +65,11 @@ performance benchmarking.
 
 - **Tenant** means the advisory **firm** — a tenant of the shared ledger
   platform (Acme Advisory in the challenge is one such firm). It
-  never means a rental/lease tenant. Every v2 table and query is scoped
+  never means a rental/lease tenant. Every ledger table and query is scoped
   by `firm_id`.
 - **Client** means the firm's end customer, identified only by an opaque
   reference string (`client:<ref>` accounts); names are never stored.
-- **Journal / transaction / entry** — v2 says *journal* (balanced set of
+- **Journal / transaction / entry** - the ledger says *journal* (balanced set of
   legs); Modern Treasury says *Ledger Transaction* + *Ledger Entries*;
   Square says *journal entry* + *book entries*; Stripe says *event*
   moving balances between *accounts*. The concepts map; names differ.
@@ -93,7 +93,7 @@ Limitations of this inventory are in section 9.
 
 ## 4. The frozen challenge baseline (Class A reference)
 
-The frozen challenge (`tenant-ledger` v1 repo,
+The frozen challenge (`tenant-ledger-v1-archive` v1 repo,
 `docs/tenant-ledger-challenge.html`, read 2026-11-28) fixes the problem
 space. Its load-bearing requirements:
 
@@ -137,7 +137,7 @@ correctness". **[SRC] Modern Treasury** models the same shape as
 transactions containing entries, with balances defined as sums over entry
 directions (source 1).
 
-**[V2]** v2's journals are balanced sets of 2+ legs with positive amounts
+**[REPO]** The ledger's journals are balanced sets of 2+ legs with positive amounts
 and direction-only sign (`posting.amount > 0` check, `tenant_ledger/models.py:102`;
 `expected_legs >= 2`, `tenant_ledger/models.py:62`), enforced by a database trigger
 that aborts when the final leg lands unbalanced or the leg count exceeds
@@ -150,17 +150,17 @@ The per-firm trial balance is re-provable on demand (`verify_chain`,
 accounting identity `custody = clients + income + equity` per currency
 (`docs/ARCHITECTURE.md:277-279`).
 
-**[OURS]** v2 additionally forbids the same account appearing twice in
+**[OURS]** The ledger additionally forbids the same account appearing twice in
 one journal (`UniqueConstraint("journal_id", "account_id")`,
 `tenant_ledger/models.py:105`) — Square explicitly allows a book to appear multiple
-times in one entry. For v2's movement templates the constraint is
+times in one entry. For the ledger's movement templates the constraint is
 harmless (each account appears once per journal; cross-currency work is
 split into linked journal pairs, section 5.8), but it is a real contract
 restriction worth stating: **[REQ R1]** — document that a journal never
 touches one account twice, and add a test asserting the trigger rejects
 any attempt to insert a second posting for the same (journal, account).
 
-**[V2 caveat, already documented]** the hash chain deters tampering but
+**[REPO caveat, already documented]** the hash chain deters tampering but
 not an attacker with full database access who can recompute the chain;
 external anchoring of the head hash is noted as the next step
 (`docs/DESIGN.md:39-41`). This matches the honest posture of the sources:
@@ -176,7 +176,7 @@ index is the tuple `(shelf_id, owner, book_id)`. The principle: tenant
 identity belongs inside every lookup path and every uniqueness boundary,
 not just inside row visibility filters.
 
-**[V2]** Every table carries `firm_id` (e.g. `tenant_ledger/models.py:73`,
+**[REPO]** Every table carries `firm_id` (e.g. `tenant_ledger/models.py:73`,
 `tenant_ledger/models.py:128`, `tenant_ledger/models.py:184`), and the uniqueness boundaries that
 could collide across tenants are firm-scoped: account codes are unique
 per `(firm_id, code, currency)` (`tenant_ledger/models.py:35-36`), dedupe hashes per
@@ -209,7 +209,7 @@ are prunable after ~24 hours, after which reuse generates a new request.
 This is a replay contract: same key + same payload = cached response;
 same key + different payload = explicit error.
 
-**[V2]** v2 implements *movement identity*, not response replay. The
+**[REPO]** The ledger implements *movement identity*, not response replay. The
 dedupe basis is the sha256 of either `ik:{firm_id}:{idempotency_key}`
 when a caller-supplied `idempotency_key` is present, or the natural
 identity `{firm_id}|{client_ref}|{jtype}|{amount}|{currency}|
@@ -227,20 +227,20 @@ when the sender supplies no key.
 The two contracts differ in observable ways, and each difference is a
 contract decision to make explicit rather than an error:
 
-- **[SRC]** Stripe replays the saved response; **[V2]** v2 returns 409 +
+- **[SRC]** Stripe replays the saved response; **[REPO]** the ledger returns 409 +
   existing id. Callers must handle 409-as-success. **[REQ R4]** — assert
   a retried identical journal POST returns 409 with a `journal_id` that
   equals the first call's journal id, and that an import re-send accepts
   0 and marks all rows duplicate with the original journal ids.
-- **[SRC]** Stripe errors on same-key/different-payload; **[V2]** v2's
+- **[SRC]** Stripe errors on same-key/different-payload; **[REPO]** the ledger's
   `ik:` basis ignores payload entirely, so the same key with a different
   amount is also "just a duplicate". **[REQ R5]** — decide and test the
   contract for idempotency-key reuse with a different payload (current
   behavior: 409 duplicate via `tenant_ledger/validation.py:89-90`; document whether
   that is intended, or add a payload comparison like Stripe's).
 - **[SRC]** Stripe prunes keys after ~24h and documents what happens on
-  reuse after pruning; **[V2]** keys are permanent constraints — no TTL.
-  That is acceptable at v2's scale and is *not* a defect; the requirement
+  reuse after pruning; **[REPO]** keys are permanent constraints - no TTL.
+  That is acceptable at the ledger's scale and is *not* a defect; the requirement
   is only to state it. **[REQ R6]** — document that dedupe keys never
   expire (so a re-sent file is caught years later), and note the cost:
   the dedupe space grows monotonically.
@@ -273,7 +273,7 @@ happened". **[SRC] Stripe** repairs data with revert-and-reprocess
 migrations run through a two-phase review with out-of-band impact
 reports — an operations discipline around an immutable log (source 6).
 
-**[V2]** v2's lifecycle is `pending | posted | cancelled` (check
+**[REPO]** The ledger's lifecycle is `pending | posted | cancelled` (check
 constraint, `tenant_ledger/models.py:63-65`); create accepts `status=pending`
 (`tenant_ledger/service.py:59-61`), `POST /v1/journals/{id}/post` seals a pending
 journal (sets `posted_at`, `tenant_ledger/routers/journals.py:36-55`), and cancel is
@@ -323,9 +323,9 @@ deferred to the code audit):
   "what" that changed. **[REQ R10]** — post and cancel must write audit
   events with the acting key label, and `GET /v1/audit` must show them.
 
-**[V2]** Unlike Modern Treasury, v2's pending journals are *not*
+**[REPO]** Unlike Modern Treasury, the ledger's pending journals are *not*
 editable — there is no PATCH path, and content is sealed at creation
-regardless of status. v2's `pending` is a deferred-posting flag, not a
+regardless of status. The ledger's `pending` is a deferred-posting flag, not a
 draft state. That is a simpler contract than MT's and loses nothing the
 challenge asks for; it should be stated. **[REQ R11]** — document
 "pending journals are immutable drafts that post or cancel; corrections
@@ -348,7 +348,7 @@ can modify a pending journal's content.
 In-flight money is therefore *ledger data*: a pending entry occupies the
 account and reshapes availability by direction.
 
-**[V2]** v2 splits the same economic reality across two mechanisms:
+**[REPO]** The ledger splits the same economic reality across two mechanisms:
 
 - *Pending journals*: ledger rows that exist but do not affect the
   default posted balance (`tenant_ledger/queries.py:22-42`, posted-only by default;
@@ -359,7 +359,7 @@ account and reshapes availability by direction.
 
 Consequences worth making explicit:
 
-- v2's `available` is **not direction-aware over pending journals**: a
+- The ledger's `available` is **not direction-aware over pending journals**: a
   pending withdrawal journal leaves the full posted balance available;
   only a hold reduces it. MT would reduce availability via the pending
   outbound entry itself. **[REQ R12]** — define one availability
@@ -368,7 +368,7 @@ Consequences worth making explicit:
   and test the chosen semantics (e.g. pending withdrawal + balance
   query: available unchanged today; if the contract changes, the test
   changes with it).
-- Pending **inflows**: v2 never adds pending movements to the default
+- Pending **inflows**: the ledger never adds pending movements to the default
   balance, which coincidentally matches MT's rule that pending inflows
   do not affect availability — but for a different reason (population
   exclusion, not direction-awareness). The observable result matches
@@ -397,7 +397,7 @@ Consequences worth making explicit:
   all the Ledger Entries that are currently recorded in the system with
   `effective_at` less than or equal to" the timestamp (source 4) — and
   MT explicitly notes backdated entries change historical answers
-  (source 4). v2 shares both properties. **[REQ R14]** — test: post a
+  (source 4). The ledger shares both properties. **[REQ R14]** - test: post a
   backdated journal (occurred_on inside last quarter) and assert the
   `as_of` answer for quarter-end changes; the frozen statement artifact
   (section 5.7) must not change.
@@ -428,7 +428,7 @@ Accounts with nonzero balance" is the canonical break query; timeliness
 and completeness metrics bound the population ("every ID in a producer
 database has a matching Ledger event") (source 6).
 
-**[V2]** v2's reconciliation (added since `docs/GAP-ANALYSIS.md` — note
+**[REPO]** The ledger's reconciliation (added since `docs/GAP-ANALYSIS.md` - note
 the endpoint drifted from the gap doc's `POST /v1/reconciliation-runs`
 to `POST /v1/statements/{id}/reconcile`, `tenant_ledger/routers/reconciliation.py:37`)
 imports a custodian statement (<= 1000 lines, per-line validation,
@@ -460,7 +460,7 @@ hole, not (yet) a behavioral verdict:
   statement's lines" (`tenant_ledger/reconciliation.py:113-119`) — every client, every
   type. Formance requires the population to be an explicit, reviewed
   selection ("confirm that every intended account is included and no
-  unrelated account matches"). With v2's implicit population,
+  unrelated account matches"). With the ledger's implicit population,
   client-to-client transfer journals (no external cash movement) and any
   back-office movement in range surface as unmatched-internal noise.
   **[REQ R16]** — the reconcile request must accept an explicit scope
@@ -490,7 +490,7 @@ hole, not (yet) a behavioral verdict:
   ≤ tolerance`, source 9) answers "does the relationship hold", but it
   is mathematically incapable of enumerating breaks: an unmatched
   external +100 and an unmatched internal +100 in the same currency
-  leave the residual at 0 while two real breaks remain, and v2's
+  leave the residual at 0 while two real breaks remain, and the ledger's
   direction-blind side sums (bullet above) hide equal-and-opposite
   movement breaks within one side. **[REQ R18]** — report BOTH a
   per-currency signed residual AND explicit unresolved counts
@@ -500,7 +500,7 @@ hole, not (yet) a behavioral verdict:
   nonzero) that all breaks are captured; test the equal-and-opposite
   pair above: residual 0, counts 2, run not clean.
 - **No tolerance, no break aging, no per-source point-in-time.** All
-  fine to omit at v2's scale — but **[REQ R19]**: document that matching
+  fine to omit at the ledger's scale - but **[REQ R19]**: document that matching
   is exact (zero tolerance) and statement/journal dates must line up
   exactly, and where tolerance/PIT would plug in (Class C).
 - **Positively verified:** the run is stored as an audit artifact with
@@ -536,7 +536,7 @@ the balances computed from entries currently recorded with
 `effective_at <= X` (source 4) — a live reconstruction, explicitly
 changeable by later backdated entries.
 
-**[V2]** v2 does something the sources do not: it freezes a **statement
+**[REPO]** The ledger does something the sources do not: it freezes a **statement
 artifact** — opening balance (day before `from_date`), every posted
 journal in the period with per-currency running balance, closing
 balance, the firm's chain head at generation, and a sha256 over the
@@ -584,7 +584,7 @@ UGX rounding differences are credited to the customer balance (source 8).
 and every entry object (sources 1, 4) — exponent is data, not ambient
 knowledge.
 
-**[V2]** v2 stores integer minor units with per-currency exponents (JPY
+**[REPO]** The ledger stores integer minor units with per-currency exponents (JPY
 exponent 0, `docs/DESIGN.md:45-47`), rejects amounts exceeding the
 currency's precision (`E_BAD_PRECISION`, `tenant_ledger/routers/fx.py:46-51`; statement lines
 `tenant_ledger/reconciliation.py:57-60`), and books cross-currency exchanges as **two
@@ -602,12 +602,12 @@ result rounds to zero (`tenant_ledger/routers/fx.py:72-77`, `53-58`).
 Contract decisions to make explicit and test:
 
 - **The rate's quote convention is implied, not stated.** Because the
-  computation is `sell_minor × rate → buy_minor`, v2's rate is today
+  computation is `sell_minor * rate -> buy_minor`, the ledger's rate is today
   *buy minor units per sell minor unit*: the same numeric rate means a
   different major-unit price depending on the exponent pair. The sources
   pin down the amount representation (minor units, exponents as data —
   Stripe, MT) but neither prescribes a rate-quote convention, so
-  minor-unit quoting is v2's existing behavior, not a verified industry
+  minor-unit quoting is the ledger's existing behavior, not a verified industry
   contract. **[REQ R23]** — document the current minor-unit quote
   convention as-is (and keep the exponent-0 test: sell 1000 JPY-minor at
   rate 0.005 buys 5 minor of a 2-exponent currency, 0.05 major, with the
@@ -643,13 +643,13 @@ entries, applied within 60 seconds; synchronous behavior is selected per
 entry by passing balance conditions or `lock_version` — an optimistic
 concurrency control (source 3).
 
-**[SRC] SQLite** (v2's engine) defines the actual serialization model:
+**[SRC] SQLite** (the ledger's engine) defines the actual serialization model:
 readers do not block writers and writers do not block readers in WAL
 mode, but **there is only one writer at a time**; a long-running reader
 can starve checkpoints and grow the WAL without bound; the `-wal` and
 `-shm` files are part of the database's persistent state (source 10).
 
-**[V2]** v2 is synchronous-everything on a single-writer engine: WAL +
+**[REPO]** The ledger is synchronous-everything on a single-writer engine: WAL +
 `busy_timeout=5000` (`tenant_ledger/db.py:18-19`), every transaction begins as
 `BEGIN IMMEDIATE` so writers serialize at BEGIN instead of failing at
 snapshot upgrade (`tenant_ledger/db.py:23-31`), the chain head is read inside the
@@ -671,7 +671,7 @@ Testable requirements:
   and the WAL/checkpoint state is healthy (document the checkpoint
   starvation caveat from source 10 in ops notes).
 - **[Class C note]** MT-style optimistic `lock_version` fields and
-  conditional balance writes are an *option* if v2 ever needs
+  conditional balance writes are an *option* if the ledger ever needs
   compare-and-set semantics (e.g. "create this withdrawal only if
   available >= amount"). Do not add them speculatively; SQLite's
   single-writer serialization already provides stronger ordering than
@@ -689,14 +689,14 @@ previously committed to the database might be lost, or the database file
 might become corrupted"; page size cannot change while in WAL mode
 (source 10).
 
-**[V2]** The repository documents **no backup, restore, or schema-
+**[REPO]** The repository documents **no backup, restore, or schema-
 migration procedure at all** — repo-wide search finds no backup/restore/
 migration tooling (only incidental words in a test comment and the gap
 doc), and the schema is created by `Base.metadata.create_all`
 (`tenant_ledger/db.py:38-41`) with no migration framework in dependencies. The ops
 stack (`ops/README.md`) covers monitoring, not durability. For a ledger
 whose entire value proposition is provable history, this is the largest
-operational gap in v2 — a gap the challenge's "treat it as a real system
+operational gap in the ledger - a gap the challenge's "treat it as a real system
 that other people's money depends on" line makes in-scope.
 
 **[REQ R28]** — a documented, tested backup runbook: use the SQLite
@@ -716,7 +716,7 @@ including how triggers are recreated.
 
 ### Class A — challenge-aligned (the frozen challenge's own scope)
 
-| Challenge requirement | v2 contract today | Anchor |
+| Challenge requirement | Ledger contract today | Anchor |
 |---|---|---|
 | Multi-tenant isolation, opaque client refs | firm_id everywhere, firm-scoped uniques, 404 policy | Square shelf namespacing [SRC 5]; R2, R3 |
 | Partial acceptance of bulk rows | per-row results, reasons, batch dedupe | [OURS] (challenge-specific) |
@@ -728,9 +728,9 @@ including how triggers are recreated.
 | Support least-privilege view | support role, minimal shape | [OURS] |
 | History cannot be rewritten | append-only triggers + hash chain | Square immutability [SRC 5]; MT posted immutability [SRC 2] |
 
-### Class B — hardening of v2's post-challenge extensions
+### Class B - hardening of the ledger's post-challenge extensions
 
-| Area | Current v2 state | Hardening requirements |
+| Area | Current ledger state | Hardening requirements |
 |---|---|---|
 | Double-entry core | strong: trigger-enforced, born-sealed, append-only | R1 (same-account-twice contract), R8 (field-set equality) |
 | Pending/posted/cancel lifecycle | exists; post/cancel lack audit; chain-vs-walk divergence | R9, R10, R11 |
@@ -748,7 +748,7 @@ including how triggers are recreated.
   already serializes writers.
 - **Bitemporal query** — "what did the balance look like at 3pm before
   the 4pm correction": MT's versions + discarded-entry history [SRC 4]
-  is the reference design; v2 already stores `created_at` (recorded
+  is the reference design; the ledger already stores `created_at` (recorded
   time) alongside `occurred_on` (business time), so an
   `as_recorded=` parameter is additive. Currently documented as future
   in `docs/GAP-ANALYSIS.md:103-114`.
@@ -759,13 +759,13 @@ including how triggers are recreated.
   if rates are ever captured rather than caller-supplied.
 - **Outbox / payment-rail integration** — Stripe's fund-flow model
   (creation/release events as a state machine, clearing-account
-  residuals as the break signal) [SRC 6] is the reference if v2 ever
+  residuals as the break signal) [SRC 6] is the reference if the ledger ever
   connects to real rails; out of scope for a bookkeeping ledger per
   `docs/GAP-ANALYSIS.md:118-122`.
 
 ## 7. Source-backed patterns vs our proposed contracts (summary)
 
-| Concern | [SRC] verified pattern | [V2] contract today | Verdict |
+| Concern | [SRC] verified pattern | [REPO] contract today | Verdict |
 |---|---|---|---|
 | Balance invariant | debits = credits per transaction (Square, Stripe, MT) | trigger-enforced at final leg | matches |
 | Immutable history | append-only + corrections-as-new-entries (Square, Stripe, MT) | append-only triggers + reversals | matches (core tables); statement/recon tables unguarded (R20) |
@@ -871,19 +871,19 @@ plus, where noted, a documentation line in DESIGN.md.
   immutability reasoning, which is what is cited.
 - **The frozen challenge is a take-home**, scoped to one hour of work;
   its requirement list is the Class A baseline, not a production
-  regulation. Nothing in this dossier should be read as claiming v2 (or
+  regulation. Nothing in this dossier should be read as claiming the ledger (or
   any vendor) meets safeguarding or licensing expectations — that is
   regulatory territory explicitly out of scope here.
-- **v2 references are against commit `4e4475f`.** They describe the
+- **References to the ledger are against commit `4e4475f`.** They describe the
   working tree on 2026-11-28 and will drift. Where I observed a
   contract-level divergence (R8-R10, R13, R15-R18, R20-R21, R25), I cite
   the reading; the separate code audit owns behavioral confirmation and
   severity.
-- **No performance claims.** Nothing here measures v2; the SQLite
+- **No performance claims.** Nothing here measures the ledger; the SQLite
   one-writer observation is a property of the engine, not a benchmark.
 - **Two [OURS] labels are load-bearing**: the natural-identity dedupe
   (which can collapse legitimately identical movements) and the
-  caller-supplied FX rate (which has no quote lifecycle) are v2's own
+  caller-supplied FX rate (which has no quote lifecycle) are the ledger's own
   contracts, chosen for the challenge, with no vendor precedent cited
   either way in this dossier's sources.
 - **Deliberately not repeated here**: prior narrative failure stories

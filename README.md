@@ -1,10 +1,10 @@
-# Tenant Ledger v2
+# Tenant Ledger
 
 Multi-tenant double-entry money-movement ledger: every client movement is a
 balanced journal (debits = credits) over a chart of accounts, entries are
 hash-chained per firm (tamper-evident), the trial balance is provably zero,
 and funds can be reserved with holds. Evolution of
-[tenant-ledger](https://github.com/sulthonzh/tenant-ledger) — same domain,
+[tenant-ledger-v1-archive](https://github.com/sulthonzh/tenant-ledger-v1-archive) - same domain,
 same API shape, much stronger core. See
 [docs/DESIGN.md](docs/DESIGN.md) and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (mermaid overview, C4 model,

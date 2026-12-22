@@ -1,10 +1,10 @@
-# Tenant Ledger v2 — Audit Fixes: Proposed Specs & Implementation Plans
+# Tenant Ledger - Audit Fixes: Proposed Specs & Implementation Plans
 
 > **Status: PROPOSED — NOT APPROVED.** Nothing in this directory is
 > implemented, committed, or approved. Every design choice is marked
 > `CHOICE-nn` and requires user sign-off. This is a documentation-only
 > deliverable: no runtime code, no deployment, no commits to the frozen
-> sibling repo `tenant-ledger`.
+> sibling repo `tenant-ledger-v1-archive`.
 
 **For agentic workers:** REQUIRED SUB-SKILL — use superpowers:subagent-driven-development
 (recommended) or superpowers:executing-plans to implement a phase task-by-task,
@@ -14,12 +14,12 @@ Register pass. Steps use checkbox (`- [ ]`) syntax for tracking.
 ## Provenance
 
 - User request (2026-11-28, repeated): deep-research real-world client-money
-  ledgers, compare with tenant-ledger-v2, list gaps/missings with evidence,
+  ledgers, compare with tenant-ledger, list gaps/missings with evidence,
   write specifications into implementation plans; re-sharpen existing docs.
 - Produced by the prometheus planning session against working tree commit
   `4e4475f`; citations parent-verified against the same tree.
 - Research dossier: `docs/research/2026-11-28-real-world-ledger-practices.md`
-  (primary sources, R1-R30 requirements, [SRC]/[V2]/[OURS] provenance labels).
+  (primary sources, R1-R30 requirements, [SRC]/[REPO]/[OURS] provenance labels).
 - Verified gap matrix: `docs/GAP-REGISTER.md` (D1-D9 defects, P1-P3 partials,
   O1-O3 optional).
 - Re-sharped comparison: `docs/GAP-ANALYSIS.md` (rewritten; GAPs 1-3 are
@@ -47,7 +47,7 @@ Register pass. Steps use checkbox (`- [ ]`) syntax for tracking.
 | `docs/research/...` dossier | Unchanged; this README cross-references R1-R30 |
 | `README.md` | Optional: extend "every transition audited" once Phase 1 Task 3 lands |
 
-Frozen v1 repo (`tenant-ledger`): untouched — hard rule.
+Frozen v1 repo (`tenant-ledger-v1-archive`): untouched - hard rule.
 
 ## Design-choice register — ALL UNAPPROVED, recommendations only
 

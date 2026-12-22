@@ -1,4 +1,4 @@
-# Gap Register — Fresh Behavioral Audit (v2)
+# Gap Register - Fresh Behavioral Audit (tenant-ledger)
 
 Date: 2026-11-28
 Working tree cited: commit `4e4475f` (all `file:line` references are against
@@ -409,8 +409,8 @@ Divergence to settle (design decision, no compliance claim): the old
 GAP-ANALYSIS line 61 stated Modern Treasury's available as
 "posted + incoming pending − outgoing pending" — that formula is wrong; per
 the sourced research dossier, MT's available **excludes pending incoming**
-(posted minus outgoing pending). v2's `include_pending` view counts pending
-incoming. Which convention v2 should adopt is open; the distinction must be
+(posted minus outgoing pending). The ledger's `include_pending` view counts pending
+incoming. Which convention the ledger should adopt is open; the distinction must be
 explicit in the spec, not absorbed silently.
 
 ### P2 — Reconciliation population undefined for internal transfers

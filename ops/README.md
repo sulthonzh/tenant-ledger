@@ -1,10 +1,10 @@
-# Ops & Monitoring (tenant-ledger-v2)
+# Ops & Monitoring (tenant-ledger)
 
-Runs the **v2 ledger from this repo** (built from the repo root, unmodified
+Runs the **ledger from this repo** (built from the repo root, unmodified
 by the stack) inside a monitoring layer that continuously proves every
 function works:
 
-- **Synthetic E2E monitor** — the full v2 flow (partial-acceptance import,
+- **Synthetic E2E monitor** - the full ledger flow (partial-acceptance import,
   idempotent resend, transfer, as-of balance, summary, support-role checks,
   reversal, audit, **hash-chain verification**) executed on a schedule
   against a live instance, with exact money-math assertions, exposed as
