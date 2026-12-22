@@ -25,7 +25,7 @@ def create_app(db_url: str | None = None) -> FastAPI:
         engine.dispose()
 
     app = FastAPI(
-        title="Tenant Ledger v2 API",
+        title="Tenant Ledger API",
         version="2.0.0",
         description=(
             "Multi-tenant double-entry ledger: balanced journals over a chart "

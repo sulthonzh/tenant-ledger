@@ -1,7 +1,7 @@
-"""Synthetic monitor: exercises the full v2 ledger flow on a schedule and
+"""Synthetic monitor: exercises the full ledger flow on a schedule and
 exposes the outcome as Prometheus metrics.
 
-The flow mirrors the v2 API: import with one bad row (partial acceptance),
+The flow mirrors the ledger API: import with one bad row (partial acceptance),
 idempotent resend, transfer, as-of balance, summary, support-role checks,
 reversal, audit, hash-chain verification. Each run uses fresh client
 references so assertions stay strong. The synthetic firm is a separate

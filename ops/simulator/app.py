@@ -1,4 +1,4 @@
-"""E2E flow simulator for the v2 ledger: runs the full flow on demand and
+"""E2E flow simulator for the ledger: runs the full flow on demand and
 streams a step-by-step trace to the browser via Server-Sent Events. Each
 event carries a stable step id that the frontend maps to SVG choreography.
 
@@ -23,7 +23,7 @@ SUPPORT_KEY_FILE = os.environ.get("SUPPORT_KEY_FILE",
                                   "/data/keys/sim-support.key")
 PACE = float(os.environ.get("PACE", "0.7"))
 
-app = FastAPI(title="Tenant Ledger v2 E2E Simulator", version="1.2.0")
+app = FastAPI(title="Tenant Ledger E2E Simulator", version="1.2.0")
 
 # One flow at a time, with auto-expiry: if a previous run's generator
 # got stuck (client disconnected during a sleep, thread never cleaned
