@@ -64,7 +64,7 @@ performance benchmarking.
 ## 2. Terminology
 
 - **Tenant** means the advisory **firm** — a tenant of the shared ledger
-  platform (Acme Advisory in the challenge is one such firm). It
+  platform (Acme Advisory is one such firm). It
   never means a rental/lease tenant. Every ledger table and query is scoped
   by `firm_id`.
 - **Client** means the firm's end customer, identified only by an opaque

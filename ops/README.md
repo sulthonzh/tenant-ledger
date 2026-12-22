@@ -60,7 +60,7 @@ Alerts: `LedgerHealthProbeFailing` (3m), `LedgerSyntheticStepFailed` (5m),
 
 ## The simulator
 
-![E2E flow simulator — animated system journey](../docs/simulator-visual-v2.png)
+![E2E flow simulator - animated system journey](../docs/simulator-visual.png)
 
 A **visual system journey**: the SVG shows the real architecture (advisor
 and support actors → FastAPI API → validation/journals/holds core →
