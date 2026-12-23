@@ -127,7 +127,7 @@ empty balances today — `service.py:51-82` has no balance check — and that st
    phase's diff after its suite is green. Critical/high findings block.
 3. **Gate tooling status (updated 2026-11-28):** the runner wrapper is
    VERIFIED live at
-   `/Users/sulthonzh/Data/projects/quadbyte/platform/opencode/tools/lib/gpt-gate-runner-wrapper.mjs`
+   `gpt-gate-runner-wrapper.mjs` in the opencode workspace under `tools/lib/`
    (parent read). The first START attempt was rejected with
    `timeoutMs must be finite in [5000, 1200000], got 2000` — root cause: the
    parent's params file set `killGraceMs: 2000`, which the worker validates

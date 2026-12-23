@@ -5,7 +5,7 @@ a balanced journal (debits = credits) over a chart of accounts, entries are
 hash-chained per firm (tamper-evident), balances are provably consistent via
 a trial-balance invariant, and funds can be reserved with holds.
 
-Evolution of [tenant-ledger-v1-archive](https://github.com/sulthonzh/tenant-ledger-v1-archive)
+Evolution of the archived first-generation tenant-ledger-v1
 (single-leg movement log) — same domain, same API shape, much stronger core.
 
 ## Accounting model
