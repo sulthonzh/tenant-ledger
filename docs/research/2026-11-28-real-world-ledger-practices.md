@@ -112,9 +112,6 @@ space. Its load-bearing requirements:
   deleted.
 - Analysts need monthly summaries (inflows, outflows, fees, net change).
 - Support staff must look up a client without seeing more than they need.
-- Evaluation weights: correctness where money and bad data cause trouble
-  (25), tenant isolation and concurrency safety (20), judgment (20),
-  tests (15), design/data model/audit/history handling (15).
 
 Everything in Class A traces to these lines. Everything in Classes B and
 C goes beyond the challenge text and is justified (or not) by the
@@ -869,9 +866,9 @@ plus, where noted, a documentation line in DESIGN.md.
   lag or idealize behavior. Square's post is from 2019 — the described
   system has likely evolved; the durable content is the data-model and
   immutability reasoning, which is what is cited.
-- **The frozen challenge is a take-home**, scoped to one hour of work;
-  its requirement list is the Class A baseline, not a production
-  regulation. Nothing in this dossier should be read as claiming the ledger (or
+- **The frozen challenge is a scoped problem statement**: its
+  requirement list is the Class A baseline, not a production regulation.
+  Nothing in this dossier should be read as claiming the ledger (or
   any vendor) meets safeguarding or licensing expectations — that is
   regulatory territory explicitly out of scope here.
 - **References to the ledger are against commit `c13ce67`.** They describe the
