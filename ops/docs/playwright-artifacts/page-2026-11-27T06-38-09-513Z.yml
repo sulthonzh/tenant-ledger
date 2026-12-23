@@ -1,8 +1,0 @@
-- generic [ref=e2]:
-  - banner [ref=e3]:
-    - generic [ref=e4]:
-      - heading "Tenant Ledger — E2E Flow Simulator" [level=1] [ref=e5]
-      - paragraph [ref=e6]: One button runs the full 11-step money-movement flow against the live ledger — every request and response below is real. API keys stay server-side; only step traces reach this page.
-    - button "Run the flow" [ref=e7] [cursor=pointer]
-  - list [ref=e8]:
-    - listitem [ref=e9]: press “Run the flow” to execute the live E2E trace
