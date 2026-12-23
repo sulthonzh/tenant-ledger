@@ -52,8 +52,8 @@ Verified primary sources (all fetched 2026-11-28, full text read):
 10. SQLite official docs — Write-Ahead Logging (`sqlite.org/wal.html`)
     and Backup API (`sqlite.org/backup.html`)
 
-The frozen original challenge (v1 repo `docs/tenant-ledger-challenge.html`,
-doc id THEVKETEHWTC-632711232-3612) was read from the local working tree
+The frozen original challenge (v1 repo `docs/tenant-ledger-challenge.html`)
+was read from the local working tree
 on 2026-11-28 and is summarized in section 4. It defines the Class A
 baseline - the problem space the ledger must serve - independent of any vendor.
 
