@@ -1,5 +1,7 @@
 # Tenant Ledger
 
+[![CI](https://github.com/sulthonzh/tenant-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/sulthonzh/tenant-ledger/actions/workflows/ci.yml)
+
 Multi-tenant double-entry money-movement ledger: every client movement is a
 balanced journal (debits = credits) over a chart of accounts, entries are
 hash-chained per firm (tamper-evident), the trial balance is provably zero,
